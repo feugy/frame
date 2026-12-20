@@ -12,6 +12,40 @@
 	let renaming = $state<string | null>(null)
 	let draft = $state('')
 
+	/** Template to apply, while the dialog asks to save the current layout first. */
+	let pending = $state<Template | null>(null)
+	let saving = $state(false)
+
+	/**
+	 * Applies a template. When no template is selected (the layout was changed), first asks to
+	 * save the current layout, so that the changes are not lost.
+	 */
+	function choose(template: Template) {
+		if (editor.templates.some((item) => editor.matchesTemplate(item))) {
+			editor.applyTemplate(template)
+		} else {
+			pending = template
+		}
+	}
+
+	/** Answer of the dialog: Oui saves the current layout as a new template, then applies. */
+	async function answer(save: boolean) {
+		const target = pending
+		if (!target) return
+		if (save) {
+			saving = true
+			const saved = await editor.saveLayout()
+			saving = false
+			// On failure, apply nothing: the changes stay in the project.
+			if (!saved) {
+				pending = null
+				return
+			}
+		}
+		pending = null
+		editor.applyTemplate(target)
+	}
+
 	/** Copies a template (the only way to make a new one), then lets the user name the copy. */
 	async function duplicate(template: Template) {
 		const copy = await editor.duplicateTemplate(template)
@@ -71,7 +105,7 @@
 							: `Appliquer « ${template.name} »`}
 						aria-label="Appliquer « {template.name} »"
 						aria-pressed={active}
-						onclick={() => editor.applyTemplate(template)}
+						onclick={() => choose(template)}
 					>
 						<LayoutPreview layout={template.layout} />
 					</button>
@@ -169,4 +203,41 @@
 			{/each}
 		</ul>
 	</div>
+
+	{#if pending}
+		<!-- Escape or a click out of the box closes it: nothing is applied. -->
+		<dialog
+			class="m-auto w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-white text-sm text-neutral-800 shadow-xl backdrop:bg-black/30"
+			aria-labelledby="save-layout-question"
+			{@attach (node: HTMLDialogElement) => node.showModal()}
+			oncancel={(event) => {
+				if (saving) event.preventDefault()
+			}}
+			onclose={() => {
+				if (!saving) pending = null
+			}}
+			onclick={(event) => {
+				if (event.target === event.currentTarget && !saving) event.currentTarget.close()
+			}}
+		>
+			<div class="p-5">
+				<p id="save-layout-question">
+					Voulez-vous enregistrer votre mise en page avant d'appliquer la nouvelle ?
+				</p>
+				<div class="mt-4 flex justify-end gap-2">
+					<button type="button" class="btn" disabled={saving} onclick={() => answer(false)}>
+						Non
+					</button>
+					<button
+						type="button"
+						class="btn border-sky-600 bg-sky-600 text-white hover:bg-sky-700"
+						disabled={saving}
+						onclick={() => answer(true)}
+					>
+						Oui
+					</button>
+				</div>
+			</div>
+		</dialog>
+	{/if}
 </section>

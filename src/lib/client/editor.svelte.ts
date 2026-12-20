@@ -405,6 +405,26 @@ export class Editor {
 		)
 	}
 
+	/**
+	 * Saves the current layout as a new template, with the first free name
+	 * ("Mise en page 1", "Mise en page 2"…). Returns it, or null on failure.
+	 */
+	async saveLayout(): Promise<Template | null> {
+		const names = new Set(this.templates.map((template) => template.name))
+		let index = 1
+		while (names.has(`Mise en page ${index}`)) index += 1
+		try {
+			const name = `Mise en page ${index}`
+			const template = await this.sendTemplate('/api/templates', 'POST', name, this.doc.layout)
+			this.putTemplate(template)
+			this.notify('info', `Mise en page enregistrée : « ${template.name} ».`)
+			return template
+		} catch (cause) {
+			this.notify('error', (cause as Error).message)
+			return null
+		}
+	}
+
 	async renameTemplate(template: Template, name: string) {
 		try {
 			const url = `/api/templates/${template.id}`
