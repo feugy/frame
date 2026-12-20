@@ -1,0 +1,231 @@
+<script lang="ts">
+	import { beforeNavigate } from '$app/navigation'
+	import Composer from '#lib/components/Composer.svelte'
+	import Inspector from '#lib/components/Inspector.svelte'
+	import Library from '#lib/components/Library.svelte'
+	import { Editor } from '#lib/client/editor.svelte.ts'
+	import { DragState, type DragSource, type DropTarget } from '#lib/client/drag.svelte.ts'
+	import type { PageProps } from './$types'
+
+	let { data }: PageProps = $props()
+
+	// +layout.svelte creates a new page for each project id, so the initial data is enough.
+	// svelte-ignore state_referenced_locally
+	const editor = new Editor(structuredClone(data.project), data.storageMode)
+
+	function handleDrop(source: DragSource, target: DropTarget) {
+		if (!target) return
+		if (target.kind === 'library') {
+			if (source.kind === 'slot') editor.clearSlot(source.index)
+			return
+		}
+		if (source.kind === 'slot') editor.swap(source.index, target.index)
+		else editor.place(target.index, source.id)
+	}
+
+	function handleClick(source: DragSource) {
+		if (source.kind !== 'image') return
+		const empty = editor.doc.slots.findIndex((slot) => !slot.imageId)
+		const index = editor.selected ?? (empty >= 0 ? empty : null)
+		if (index !== null) editor.place(index, source.id)
+	}
+
+	const drag = new DragState(handleDrop, handleClick)
+
+	let fileInput = $state<HTMLInputElement>()
+	let pickTarget: number | null = null
+
+	function pick(slot: number | null) {
+		pickTarget = slot
+		fileInput?.click()
+	}
+
+	function isTyping(event: KeyboardEvent) {
+		const target = event.target as HTMLElement
+		return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+	}
+
+	function onkeydown(event: KeyboardEvent) {
+		const mod = event.metaKey || event.ctrlKey
+		if (mod && event.key.toLowerCase() === 's') {
+			event.preventDefault()
+			editor.save()
+			return
+		}
+		if (isTyping(event)) return
+		if (mod && event.key.toLowerCase() === 'z') {
+			event.preventDefault()
+			if (event.shiftKey) editor.redo()
+			else editor.undo()
+			return
+		}
+		if (mod && event.key.toLowerCase() === 'y') {
+			event.preventDefault()
+			editor.redo()
+			return
+		}
+		const index = editor.selected
+		if (event.key === 'Escape') editor.selected = null
+		if (index === null || !editor.doc.slots[index].imageId) return
+		const step = event.shiftKey ? 0.05 : 0.01
+		const crop = editor.doc.slots[index].crop
+		const moves: Record<string, [number, number]> = {
+			ArrowLeft: [-step, 0],
+			ArrowRight: [step, 0],
+			ArrowUp: [0, -step],
+			ArrowDown: [0, step]
+		}
+		if (moves[event.key]) {
+			event.preventDefault()
+			editor.setCrop(index, { x: crop.x + moves[event.key][0], y: crop.y + moves[event.key][1] })
+			editor.commit()
+		} else if (event.key === '+' || event.key === '=') {
+			editor.zoomBy(index, 1.1)
+			editor.commit()
+		} else if (event.key === '-') {
+			editor.zoomBy(index, 1 / 1.1)
+			editor.commit()
+		} else if (event.key === 'Delete' || event.key === 'Backspace') {
+			event.preventDefault()
+			editor.clearSlot(index)
+		}
+	}
+
+	beforeNavigate((navigation) => {
+		if (!editor.dirty) return
+		if (navigation.willUnload) {
+			navigation.cancel()
+			return
+		}
+		if (!confirm('Des modifications ne sont pas enregistrées. Quitter quand même ?')) {
+			navigation.cancel()
+		}
+	})
+
+	const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
+</script>
+
+<svelte:head>
+	<title>{editor.doc.name} - Frame</title>
+</svelte:head>
+
+<svelte:window
+	{onkeydown}
+	ondragover={(event) => hasFiles(event) && event.preventDefault()}
+	ondrop={(event) => {
+		if (!hasFiles(event)) return
+		event.preventDefault()
+		editor.addFiles(event.dataTransfer?.files ?? [])
+	}}
+/>
+
+<input
+	bind:this={fileInput}
+	type="file"
+	accept="image/*"
+	multiple
+	class="hidden"
+	onchange={(event) => {
+		const files = event.currentTarget.files
+		if (files?.length) editor.addFiles([...files], pickTarget)
+		event.currentTarget.value = ''
+	}}
+/>
+
+<div class="flex min-h-dvh flex-col bg-neutral-100">
+	<header
+		class="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-neutral-200 bg-white/90 px-4 py-2 backdrop-blur"
+	>
+		<a href="/" class="text-sm font-semibold text-neutral-900 hover:text-sky-600">← Frame</a>
+		<input
+			type="text"
+			aria-label="Nom du projet"
+			value={editor.doc.name}
+			maxlength="120"
+			class="w-56 rounded-md border-transparent bg-transparent px-2 py-1 text-sm font-medium hover:border-neutral-300 focus:border-sky-500"
+			oninput={(event) => editor.setName(event.currentTarget.value)}
+			onchange={(event) => {
+				if (!event.currentTarget.value.trim()) editor.setName('Sans titre')
+				editor.commit()
+			}}
+		/>
+		<div class="ml-auto flex items-center gap-2">
+			<button
+				type="button"
+				class="btn"
+				title="Annuler (⌘Z)"
+				disabled={!editor.canUndo}
+				onclick={() => editor.undo()}
+			>
+				↶
+			</button>
+			<button
+				type="button"
+				class="btn"
+				title="Rétablir (⇧⌘Z)"
+				disabled={!editor.canRedo}
+				onclick={() => editor.redo()}
+			>
+				↷
+			</button>
+			<span class="w-40 text-right text-xs text-neutral-500" aria-live="polite">
+				{#if editor.saving}
+					Enregistrement…
+				{:else if editor.uploading}
+					Envoi des images…
+				{:else if editor.dirty}
+					Modifications non enregistrées
+				{:else}
+					Enregistré
+				{/if}
+			</span>
+			<button
+				type="button"
+				class="rounded-md bg-neutral-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-neutral-700 disabled:opacity-50"
+				title="Enregistrer (⌘S)"
+				disabled={editor.saving || editor.uploading > 0 || !editor.dirty}
+				onclick={() => editor.save()}
+			>
+				Enregistrer
+			</button>
+		</div>
+	</header>
+
+	<main class="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:items-start">
+		<div class="flex min-w-0 flex-1 flex-col items-center gap-4">
+			<div class="w-full max-w-[min(100%,calc(100dvh-13rem))] min-w-72">
+				<Composer {editor} {drag} onpick={pick} />
+			</div>
+			<div class="w-full max-w-[min(100%,calc(100dvh-13rem))] min-w-72">
+				<Library {editor} {drag} onadd={() => pick(null)} />
+			</div>
+		</div>
+		<aside
+			class="w-full shrink-0 rounded-xl border border-neutral-200 bg-white p-4 lg:sticky lg:top-16 lg:w-88"
+		>
+			<Inspector {editor} />
+		</aside>
+	</main>
+</div>
+
+{#if drag.active && drag.image}
+	<img
+		src={drag.image}
+		alt=""
+		class="pointer-events-none fixed z-50 size-20 -translate-x-1/2 -translate-y-1/2 rounded-md object-cover opacity-80 shadow-xl ring-2 ring-white"
+		style:left="{drag.x}px"
+		style:top="{drag.y}px"
+	/>
+{/if}
+
+{#if editor.message}
+	<div
+		role={editor.message.kind === 'error' ? 'alert' : 'status'}
+		class={[
+			'fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-sm shadow-lg',
+			editor.message.kind === 'error' ? 'bg-red-600 text-white' : 'bg-neutral-900 text-white'
+		]}
+	>
+		{editor.message.text}
+	</div>
+{/if}

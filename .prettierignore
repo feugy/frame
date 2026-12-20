@@ -1,0 +1,5 @@
+.svelte-kit
+.vercel
+.frame-data
+build
+pnpm-lock.yaml

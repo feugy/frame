@@ -1,0 +1,230 @@
+<script lang="ts">
+	import { EXPORT_FORMATS, type Editor, type ExportFormat } from '#lib/client/editor.svelte.ts'
+	import { minZoom, slotRects } from '#lib/layout.ts'
+	import {
+		BIG_POSITIONS,
+		type BigPosition,
+		STYLE_LIMITS,
+		type Style,
+		ZOOM_MAX
+	} from '#lib/project.ts'
+
+	let { editor }: { editor: Editor } = $props()
+
+	const doc = $derived(editor.doc)
+	const selected = $derived(editor.selected)
+	const slot = $derived(selected === null ? undefined : doc.slots[selected])
+	const asset = $derived(editor.asset(slot?.imageId ?? null))
+	const zoomMin = $derived(
+		slot && asset ? minZoom(asset, slot.crop, { x: 0, y: 0, w: 1, h: 1 }) : 1
+	)
+
+	const positionLabels: Record<BigPosition, string> = {
+		'top-left': 'En haut à gauche',
+		'top-right': 'En haut à droite',
+		'bottom-left': 'En bas à gauche',
+		'bottom-right': 'En bas à droite'
+	}
+
+	const sliders: { key: keyof typeof STYLE_LIMITS; label: string }[] = [
+		{ key: 'gap', label: 'Espacement' },
+		{ key: 'padding', label: 'Marge extérieure' },
+		{ key: 'borderWidth', label: 'Bordure' },
+		{ key: 'radius', label: 'Arrondi' }
+	]
+
+	const colors: { key: keyof Pick<Style, 'background' | 'borderColor'>; label: string }[] = [
+		{ key: 'background', label: 'Fond' },
+		{ key: 'borderColor', label: 'Bordure' }
+	]
+
+	let exportSize = $state(1080)
+	let exportFormat = $state<ExportFormat>('jpeg')
+	let exporting = $state(false)
+
+	async function runExport() {
+		const missing = editor.missingImages()
+		if (missing > 0 && !confirm(`${missing} case(s) sans image. Exporter quand même ?`)) return
+		exporting = true
+		try {
+			await editor.export(exportSize, exportFormat)
+		} catch (cause) {
+			editor.notify('error', (cause as Error).message)
+		} finally {
+			exporting = false
+		}
+	}
+</script>
+
+{#snippet section(title: string)}
+	<h2 class="mb-3 text-xs font-semibold tracking-wide text-neutral-500 uppercase">{title}</h2>
+{/snippet}
+
+<div class="flex flex-col gap-6">
+	<section>
+		{@render section('Grande image')}
+		<div class="grid grid-cols-4 gap-2">
+			{#each BIG_POSITIONS as position (position)}
+				{@const rects = slotRects(position, { ...doc.style, padding: 8, gap: 40 }, 100)}
+				<button
+					type="button"
+					title={positionLabels[position]}
+					aria-label={positionLabels[position]}
+					aria-pressed={doc.big === position}
+					class={[
+						'relative aspect-square rounded-md border-2 bg-white p-1',
+						doc.big === position ? 'border-sky-500' : 'border-neutral-200 hover:border-neutral-400'
+					]}
+					onclick={() => editor.setBig(position)}
+				>
+					<svg viewBox="0 0 100 100" class="h-full w-full" aria-hidden="true">
+						{#each rects as rect, index (index)}
+							<rect
+								x={rect.x}
+								y={rect.y}
+								width={rect.w}
+								height={rect.h}
+								rx="3"
+								class={index === 0 ? 'fill-sky-400' : 'fill-neutral-300'}
+							/>
+						{/each}
+					</svg>
+				</button>
+			{/each}
+		</div>
+	</section>
+
+	<section>
+		{@render section('Style')}
+		<div class="flex flex-col gap-3">
+			{#each sliders as { key, label } (key)}
+				{@const limits = STYLE_LIMITS[key]}
+				<label class="grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm">
+					<span class="text-neutral-700">{label}</span>
+					<input
+						type="range"
+						min={limits.min}
+						max={limits.max}
+						step={limits.step}
+						value={doc.style[key]}
+						class="accent-sky-500"
+						oninput={(event) => editor.setStyle(key, Number(event.currentTarget.value))}
+						onchange={() => editor.commit()}
+					/>
+					<span class="text-right text-xs text-neutral-500 tabular-nums">{doc.style[key]}</span>
+				</label>
+			{/each}
+			<div class="flex gap-4">
+				{#each colors as { key, label } (key)}
+					<label class="flex items-center gap-2 text-sm text-neutral-700">
+						<input
+							type="color"
+							value={doc.style[key]}
+							class="size-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+							oninput={(event) => editor.setStyle(key, event.currentTarget.value)}
+							onchange={() => editor.commit()}
+						/>
+						{label}
+					</label>
+				{/each}
+			</div>
+			<p class="text-xs text-neutral-500">Valeurs en pixels pour un export de 1080 px.</p>
+		</div>
+	</section>
+
+	<section>
+		{@render section(selected === null ? 'Image' : `Image - case ${selected + 1}`)}
+		{#if selected === null || !slot}
+			<p class="text-sm text-neutral-500">Sélectionnez une case de la grille.</p>
+		{:else if !slot.imageId}
+			<p class="text-sm text-neutral-500">
+				Case vide. Cliquez dessus ou glissez une image de la liste.
+			</p>
+		{:else}
+			{@const index = selected}
+			<div class="flex flex-col gap-3">
+				<label class="grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm">
+					<span class="text-neutral-700">Zoom</span>
+					<input
+						type="range"
+						min={Math.log(zoomMin)}
+						max={Math.log(ZOOM_MAX)}
+						step="0.01"
+						value={Math.log(slot.crop.zoom)}
+						class="accent-sky-500"
+						oninput={(event) =>
+							editor.setCrop(index, { zoom: Math.exp(Number(event.currentTarget.value)) })}
+						onchange={() => editor.commit()}
+					/>
+					<span class="text-right text-xs text-neutral-500 tabular-nums">
+						{Math.round(slot.crop.zoom * 100)}%
+					</span>
+				</label>
+				<div class="grid grid-cols-3 gap-2 text-xs">
+					<button type="button" class="btn" onclick={() => editor.rotate(index, -1)}>⟲ 90°</button>
+					<button type="button" class="btn" onclick={() => editor.rotate(index, 1)}>⟳ 90°</button>
+					<button
+						type="button"
+						class={['btn', slot.crop.flip && 'btn-on']}
+						onclick={() => editor.flip(index)}
+					>
+						⇋ Miroir
+					</button>
+					<button
+						type="button"
+						class="btn"
+						title="L'image couvre la case"
+						onclick={() => editor.fill(index)}
+					>
+						Remplir
+					</button>
+					<button
+						type="button"
+						class="btn"
+						title="L'image entière est visible"
+						onclick={() => editor.fit(index)}
+					>
+						Ajuster
+					</button>
+					<button type="button" class="btn" onclick={() => editor.clearSlot(index)}>Retirer</button>
+				</div>
+				<p class="text-xs text-neutral-500">
+					Glissez l'image pour la recadrer. Molette ou pincement pour zoomer. Double-clic pour
+					réinitialiser.
+				</p>
+			</div>
+		{/if}
+	</section>
+
+	<section>
+		{@render section('Export')}
+		<div class="flex flex-col gap-3">
+			<div class="grid grid-cols-2 gap-2">
+				<label class="flex flex-col gap-1 text-xs text-neutral-600">
+					Taille
+					<select bind:value={exportSize} class="rounded-md border-neutral-300 py-1.5 text-sm">
+						<option value={1080}>1080 × 1080</option>
+						<option value={1440}>1440 × 1440</option>
+						<option value={2160}>2160 × 2160</option>
+					</select>
+				</label>
+				<label class="flex flex-col gap-1 text-xs text-neutral-600">
+					Format
+					<select bind:value={exportFormat} class="rounded-md border-neutral-300 py-1.5 text-sm">
+						{#each Object.entries(EXPORT_FORMATS) as [value, format] (value)}
+							<option {value}>{format.label}</option>
+						{/each}
+					</select>
+				</label>
+			</div>
+			<button
+				type="button"
+				class="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+				disabled={exporting}
+				onclick={runExport}
+			>
+				{exporting ? 'Export…' : "Exporter l'image"}
+			</button>
+		</div>
+	</section>
+</div>

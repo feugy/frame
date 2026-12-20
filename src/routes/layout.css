@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+
+@layer components {
+	.btn {
+		@apply rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-neutral-800 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40;
+	}
+	.btn-on {
+		@apply border-sky-500 bg-sky-50 text-sky-700;
+	}
+}

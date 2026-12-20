@@ -1,0 +1,8 @@
+{
+	"printWidth": 100,
+	"semi": false,
+	"singleQuote": true,
+	"svelte": true,
+	"trailingComma": "none",
+	"useTabs": true
+}
