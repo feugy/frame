@@ -180,26 +180,24 @@
 
 <div class="flex min-h-dvh flex-col bg-neutral-100">
 	<header
-		class="sticky top-0 z-20 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-b border-neutral-200 bg-white/90 px-4 py-2 backdrop-blur md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+		class="sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-neutral-200 bg-white/90 px-4 py-2 backdrop-blur lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
 	>
-		<a
-			href="/"
-			class="justify-self-start rounded-md p-0.5 hover:bg-neutral-100"
-			title="Retour aux projets"
-			aria-label="Retour aux projets"
-		>
-			<img src={logo} alt="" class="size-7" />
-		</a>
-		<div class="order-last col-span-2 justify-self-center md:order-none md:col-span-1">
-			<ModeTabs mode={editor.mode} onmode={selectMode} />
-		</div>
-		<div class="flex min-w-0 items-center justify-end gap-2">
+		<!-- Left: back to the projects, project name, undo/redo and save. -->
+		<div class="flex min-w-0 items-center gap-2">
+			<a
+				href="/"
+				class="shrink-0 rounded-md p-0.5 hover:bg-neutral-100"
+				title="Retour aux projets"
+				aria-label="Retour aux projets"
+			>
+				<img src={logo} alt="" class="size-7" />
+			</a>
 			<input
 				type="text"
 				aria-label="Nom du projet"
 				value={editor.doc.name}
 				maxlength="120"
-				class="w-64 min-w-0 rounded-md border-transparent bg-transparent px-2 py-1 text-right text-sm font-medium hover:border-neutral-300 focus:border-sky-500"
+				class="field-sizing-content max-w-64 min-w-16 rounded-md border-transparent bg-transparent px-2 py-1 text-sm font-medium hover:border-neutral-300 focus:border-sky-500"
 				oninput={(event) => editor.setName(event.currentTarget.value)}
 				onchange={(event) => {
 					if (!event.currentTarget.value.trim()) editor.setName('Sans titre')
@@ -228,7 +226,7 @@
 			</button>
 			<button
 				type="button"
-				class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-neutral-900 px-2.5 py-1.5 text-sm font-semibold text-white hover:bg-neutral-700 disabled:opacity-50 sm:px-4"
+				class="btn shrink-0 border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-700"
 				aria-label="Enregistrer"
 				title={editor.saving
 					? 'Enregistrement…'
@@ -244,9 +242,13 @@
 				{:else}
 					<Save class="size-4" />
 				{/if}
-				<!-- Small screens: the icon only. -->
-				<span class="hidden sm:inline">Enregistrer</span>
 			</button>
+		</div>
+		<div class="order-last col-span-2 justify-self-center lg:order-none lg:col-span-1">
+			<ModeTabs mode={editor.mode} onmode={selectMode} />
+		</div>
+		<!-- Right: export. -->
+		<div class="justify-self-end">
 			<ExportMenu {editor} />
 		</div>
 	</header>
