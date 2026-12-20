@@ -24,13 +24,13 @@
 	/** Icon, slider, value. */
 	const ICON_ROW =
 		'grid grid-cols-[1.25rem_minmax(5rem,1fr)_4rem] items-center gap-x-2.5 gap-y-3 text-sm'
-	/** Label, slider, value. */
+	/** Label (as wide as the longest one), slider, value. */
 	const LABEL_ROW =
-		'grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
+		'grid grid-cols-[auto_minmax(5rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
 
 	const sliders: { key: StyleKey; label: string }[] = [
-		{ key: 'gap', label: 'Marge intérieure' },
-		{ key: 'padding', label: 'Marge extérieure' },
+		{ key: 'gap', label: 'Espacement' },
+		{ key: 'padding', label: 'Marge' },
 		{ key: 'borderWidth', label: 'Bordure' },
 		{ key: 'radius', label: 'Arrondi' }
 	]
