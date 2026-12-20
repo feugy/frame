@@ -162,7 +162,7 @@
 								type="text"
 								aria-label="Nom du projet"
 								maxlength="120"
-								class="-mx-1 w-full rounded border-sky-500 px-1 py-0 text-sm font-medium"
+								class="block w-full rounded-sm border-0 bg-transparent p-0 text-sm leading-5 font-medium text-neutral-900 outline-2 outline-offset-2 outline-sky-500 focus:ring-0"
 								bind:value={draft}
 								{@attach focusName}
 								onkeydown={(event) => {

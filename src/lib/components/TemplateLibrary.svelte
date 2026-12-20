@@ -98,7 +98,7 @@
 							type="text"
 							aria-label="Nom du modèle"
 							maxlength="60"
-							class="min-w-0 flex-1 rounded border-sky-500 px-1 py-0 text-[11px]"
+							class="min-w-0 flex-1 rounded-sm border-0 bg-transparent p-0 text-[11px] leading-tight text-neutral-700 outline-2 outline-offset-1 outline-sky-500 focus:ring-0"
 							bind:value={draft}
 							{@attach focusName}
 							onkeydown={(event) => {
