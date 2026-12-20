@@ -49,6 +49,8 @@
 		const project = $state.snapshot(editor.doc) as Project
 		const images = new Map(editor.images)
 		const ghost = ghostSlot
+		// Image mode: the selected image stands out, the others fade.
+		const focus = editor.mode === 'image' ? editor.selected : null
 		if (!canvas || !width) return
 		const pixels = Math.round(width * (window.devicePixelRatio || 1))
 		const target = canvasSize(project.layout, pixels)
@@ -63,7 +65,8 @@
 				renderComposition(ctx, project, images, {
 					width: target.width,
 					placeholders: true,
-					ghostSlot: ghost
+					ghostSlot: ghost,
+					focusSlot: focus
 				})
 		})
 		return () => cancelAnimationFrame(frame)
@@ -75,7 +78,15 @@
 	let gesture: {
 		slot: number
 		pinch?: { distance: number; zoom: number; angle: number; rotation: number }
+		/** Start of the gesture, to tell a click from a drag. */
+		start: { x: number; y: number }
+		moved: boolean
+		/** The image was already selected: a click (without drag) clears the selection. */
+		toggle: boolean
 	} | null = null
+
+	/** Pointer movement, in pixels, below which a gesture is a click. */
+	const CLICK_DISTANCE = 4
 
 	/** Angle of the line from a to b, in degrees (clockwise, screen axes). */
 	const angleOf = (a: { x: number; y: number }, b: { x: number; y: number }) =>
@@ -94,6 +105,7 @@
 
 	function onpointerdown(event: PointerEvent, index: number) {
 		if (event.button !== 0 || drag.active) return
+		const wasSelected = editor.selected === index
 		editor.selected = index
 		const slot = doc.slots[index]
 		if (!slot.imageId) return
@@ -109,10 +121,18 @@
 					zoom: slot.crop.zoom,
 					angle: angleOf(a, b),
 					rotation: slot.crop.rotation
-				}
+				},
+				start: { x: event.clientX, y: event.clientY },
+				moved: true,
+				toggle: false
 			}
 		} else {
-			gesture = { slot: index }
+			gesture = {
+				slot: index,
+				start: { x: event.clientX, y: event.clientY },
+				moved: false,
+				toggle: wasSelected
+			}
 		}
 		ghostSlot = index
 	}
@@ -121,6 +141,10 @@
 		if (!gesture || !pointers.has(event.pointerId)) return
 		const previous = pointers.get(event.pointerId)!
 		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+		if (
+			Math.hypot(event.clientX - gesture.start.x, event.clientY - gesture.start.y) > CLICK_DISTANCE
+		)
+			gesture.moved = true
 		const index = gesture.slot
 		if (gesture.pinch && pointers.size >= 2) {
 			const [a, b] = [...pointers.values()]
@@ -147,6 +171,8 @@
 			gesture.pinch = undefined
 			return
 		}
+		// A second click on the selected image clears the selection.
+		if (gesture && gesture.toggle && !gesture.moved) editor.selected = null
 		gesture = null
 		ghostSlot = null
 		editor.commit()
@@ -163,6 +189,9 @@
 	} | null>(null)
 
 	function onwrapperdown(event: PointerEvent) {
+		// Image mode: a click outside the images clears the selection.
+		if (!layoutMode && event.button === 0 && !(event.target as HTMLElement).closest('[data-slot]'))
+			editor.selected = null
 		if (event.button !== 0 || !globalGesture(event)) return
 		event.preventDefault()
 		;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -408,7 +437,12 @@
 					{onpointerup}
 					onpointercancel={onpointerup}
 					onclick={() => !slot?.imageId && onpick(index)}
-					ondblclick={() => slot?.imageId && editor.fill(index)}
+					ondblclick={() => {
+						if (!slot?.imageId) return
+						// The clicks of a double click do not clear the selection.
+						editor.selected = index
+						editor.fill(index)
+					}}
 					onkeydown={(event) => {
 						if (event.key === 'Enter' || event.key === ' ') {
 							event.preventDefault()

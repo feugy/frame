@@ -10,7 +10,12 @@ export interface RenderOptions {
 	placeholders?: boolean
 	/** Show the hidden part of this slot's image (crop context). */
 	ghostSlot?: number | null
+	/** Draw the other slots faded, so that this slot stands out (editor only). */
+	focusSlot?: number | null
 }
+
+/** Opacity of the slots that are not in focus. */
+const FADED = 0.3
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
@@ -64,15 +69,18 @@ export function renderComposition(
 	ctx.scale(grid.zoom, grid.zoom)
 	ctx.translate(-width / 2, -height / 2)
 
+	const focus = options.focusSlot ?? null
 	project.slots.forEach((slot, index) => {
 		const rect = rects[index]
 		if (!rect) return
+		const alpha = focus === null || focus === index ? 1 : FADED
 		const asset = slot.imageId ? assets.get(slot.imageId) : undefined
 		const image = slot.imageId ? images.get(slot.imageId) : undefined
 
 		if (!asset) {
 			if (!options.placeholders) return
 			ctx.save()
+			ctx.globalAlpha = alpha
 			roundedPath(ctx, rect, radius)
 			ctx.fillStyle = 'rgba(127, 127, 127, 0.12)'
 			ctx.fill()
@@ -88,6 +96,7 @@ export function renderComposition(
 		const border = frame.x - rect.x
 
 		ctx.save()
+		ctx.globalAlpha = alpha
 		roundedPath(ctx, rect, radius)
 		ctx.fillStyle = layout.borderColor
 		ctx.fill()
