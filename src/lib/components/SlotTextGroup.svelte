@@ -1,17 +1,20 @@
 <script lang="ts">
 	import {
 		Bold,
+		CaseUpper,
 		Italic,
 		LetterSpacing,
 		LineHeight,
 		Pilcrow,
 		Plus,
 		ScanText,
+		Strikethrough,
 		TextAlignCenter,
 		TextAlignEnd,
 		TextAlignStart,
 		Trash2,
-		Type
+		Type,
+		Underline
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import { FONTS, type FontKey, type SlotText, TEXT_LIMITS } from '#lib/project.ts'
@@ -220,6 +223,39 @@
 					onclick={() => apply({ italic: !text.italic })}
 				>
 					<Italic class="size-4" />
+				</button>
+				<button
+					type="button"
+					class="{toolbarButton(text.underline)} w-9"
+					aria-pressed={text.underline}
+					aria-label="Souligné"
+					title="Souligné"
+					onpointerdown={keepFocus}
+					onclick={() => apply({ underline: !text.underline })}
+				>
+					<Underline class="size-4" />
+				</button>
+				<button
+					type="button"
+					class="{toolbarButton(text.strike)} w-9"
+					aria-pressed={text.strike}
+					aria-label="Barré"
+					title="Barré"
+					onpointerdown={keepFocus}
+					onclick={() => apply({ strike: !text.strike })}
+				>
+					<Strikethrough class="size-4" />
+				</button>
+				<button
+					type="button"
+					class="{toolbarButton(text.uppercase)} w-9"
+					aria-pressed={text.uppercase}
+					aria-label="Tout en majuscules"
+					title="Tout en majuscules"
+					onpointerdown={keepFocus}
+					onclick={() => apply({ uppercase: !text.uppercase })}
+				>
+					<CaseUpper class="size-4" />
 				</button>
 			</div>
 			<label class="ml-auto flex items-center gap-2 text-sm text-neutral-700">

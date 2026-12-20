@@ -12,7 +12,7 @@
 	import { renderComposition } from '#lib/render.ts'
 	import { untrack } from 'svelte'
 	import { BASE_SIZE, FONTS, hasContent, type Project, singleAreas } from '#lib/project.ts'
-	import { textBounds, textFont } from '#lib/text.ts'
+	import { DECORATION_THICKNESS, textBounds, textFont, UNDERLINE_OFFSET } from '#lib/text.ts'
 	import { loadFonts } from '#lib/client/fonts.ts'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import type { DragState } from '#lib/client/drag.svelte.ts'
@@ -61,6 +61,18 @@
 	})
 
 	// Text edition ----------------------------------------------------------
+
+	/**
+	 * The text as the user typed it. innerText gives the lines, but also the capitals of
+	 * text-transform: read it without the transform, to keep the case of the content.
+	 */
+	function typedText(node: HTMLElement) {
+		const transform = node.style.textTransform
+		node.style.textTransform = 'none'
+		const text = node.innerText
+		node.style.textTransform = transform
+		return text
+	}
 
 	/** Canvas context to measure the texts, as the render does. */
 	let measureContext: CanvasRenderingContext2D | null = null
@@ -614,13 +626,22 @@
 						style:font-family={FONTS[text.font].family}
 						style:font-weight={text.bold ? 700 : 400}
 						style:font-style={text.italic ? 'italic' : 'normal'}
+						style:text-decoration-line={[
+							text.underline && 'underline',
+							text.strike && 'line-through'
+						]
+							.filter(Boolean)
+							.join(' ') || 'none'}
+						style:text-decoration-thickness="{DECORATION_THICKNESS}em"
+						style:text-underline-offset="{UNDERLINE_OFFSET}em"
+						style:text-transform={text.uppercase ? 'uppercase' : 'none'}
 						style:font-size="{text.size * scale}px"
 						style:line-height={text.lineHeight}
 						style:letter-spacing="{text.letterSpacing * scale}px"
 						style:color={text.color}
 						style:text-align={text.align}
 						{@attach editable}
-						oninput={(event) => editor.setText(index, { content: event.currentTarget.innerText })}
+						oninput={(event) => editor.setText(index, { content: typedText(event.currentTarget) })}
 						onblur={() => editor.endTextEdit()}
 						onpointerdown={(event) => event.stopPropagation()}
 						onkeydown={(event) => {

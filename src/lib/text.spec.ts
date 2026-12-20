@@ -22,6 +22,12 @@ describe('wrapText', () => {
 describe('layoutText', () => {
 	const frame = { x: 0, y: 0, w: 400, h: 300 }
 
+	it('lays out the text in capitals with the uppercase style', () => {
+		const text = { ...defaultText(), content: 'Été à Noël', size: 20, padding: 0, uppercase: true }
+		expect(layoutText(text, frame, 1, measure).map((line) => line.text)).toEqual(['ÉTÉ À NOËL'])
+		expect(text.content).toBe('Été à Noël')
+	})
+
 	it('centers the text in the frame', () => {
 		const text = { ...defaultText(), content: 'abc', size: 20, lineHeight: 1.5, padding: 0 }
 		expect(layoutText(text, frame, 1, measure)).toEqual([{ text: 'abc', x: 185, y: 150 }])

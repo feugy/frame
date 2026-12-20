@@ -60,6 +60,11 @@ export interface SlotText {
 	size: number
 	bold: boolean
 	italic: boolean
+	underline: boolean
+	/** A line through the text. */
+	strike: boolean
+	/** All the letters in capitals (the content keeps its case). */
+	uppercase: boolean
 	color: string
 	/** Alignment of the lines in the paragraph. */
 	align: 'left' | 'center' | 'right'
@@ -86,8 +91,11 @@ export const defaultText = (): SlotText => ({
 	content: '',
 	font: 'sans',
 	size: 64,
-	bold: true,
+	bold: false,
 	italic: false,
+	underline: false,
+	strike: false,
+	uppercase: false,
 	color: '#171717',
 	align: 'center',
 	anchor: 'center',
@@ -369,6 +377,9 @@ function sanitizeText(value: unknown): SlotText | null {
 		size: limit('size'),
 		bold: typeof raw.bold === 'boolean' ? raw.bold : base.bold,
 		italic: raw.italic === true,
+		underline: raw.underline === true,
+		strike: raw.strike === true,
+		uppercase: raw.uppercase === true,
 		color: typeof raw.color === 'string' && COLOR.test(raw.color) ? raw.color : base.color,
 		align: pick(raw.align, ['left', 'center', 'right'] as const, base.align),
 		anchor: pick(raw.anchor, ['left', 'center', 'right'] as const, base.anchor),

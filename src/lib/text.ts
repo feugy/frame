@@ -4,6 +4,15 @@ import { FONTS, type SlotText } from './project'
 /** Width of a string, in pixels, with the current font (for example `ctx.measureText`). */
 export type Measure = (text: string) => number
 
+/** The text as it shows: in capitals with the uppercase style. */
+export function shownContent(text: SlotText) {
+	return text.uppercase ? text.content.toLocaleUpperCase('fr') : text.content
+}
+
+/** Under the baseline (underline) and thickness of the text lines, as parts of the font size. */
+export const UNDERLINE_OFFSET = 0.12
+export const DECORATION_THICKNESS = 0.06
+
 /** CSS font of a text, for a canvas context. `unit` converts base units to pixels. */
 export function textFont(text: SlotText, unit: number) {
 	const style = text.italic ? 'italic ' : ''
@@ -79,7 +88,7 @@ export function layoutText(
 		w: frame.w - 2 * padding,
 		h: frame.h - 2 * padding
 	}
-	const lines = wrapText(text.content, Math.max(1, box.w), measure)
+	const lines = wrapText(shownContent(text), Math.max(1, box.w), measure)
 	const lineHeight = text.size * unit * text.lineHeight
 	const widths = lines.map((line) => measure(line))
 	const blockWidth = Math.max(0, ...widths)

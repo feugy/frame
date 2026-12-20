@@ -1,6 +1,6 @@
 import { areaRects, canvasSize, gridTransform, innerRect, placement, type Rect } from './layout'
 import { BASE_SIZE, hasContent, type Project, type Slot, type SlotText } from './project'
-import { layoutText, textFont } from './text'
+import { DECORATION_THICKNESS, layoutText, textFont, UNDERLINE_OFFSET } from './text'
 
 export type Drawable = HTMLImageElement | ImageBitmap | HTMLCanvasElement
 
@@ -60,8 +60,19 @@ function drawText(ctx: Context, text: SlotText, frame: Rect, unit: number) {
 	ctx.textBaseline = 'alphabetic'
 	const metrics = ctx.measureText('')
 	const baseline = (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2
+	// Underline and line through: the canvas does not draw them. Same place and thickness as the
+	// CSS of the editable text (text-underline-offset, text-decoration-thickness); the line
+	// through is at the middle of the x height.
+	const size = text.size * unit
+	const thickness = Math.max(1, size * DECORATION_THICKNESS)
+	const middle = ctx.measureText('x').actualBoundingBoxAscent / 2
 	for (const line of layoutText(text, frame, unit, (value) => ctx.measureText(value).width)) {
-		ctx.fillText(line.text, line.x, line.y + baseline)
+		const y = line.y + baseline
+		ctx.fillText(line.text, line.x, y)
+		if (!line.text || (!text.underline && !text.strike)) continue
+		const width = ctx.measureText(line.text).width
+		if (text.underline) ctx.fillRect(line.x, y + size * UNDERLINE_OFFSET, width, thickness)
+		if (text.strike) ctx.fillRect(line.x, y - middle - thickness / 2, width, thickness)
 	}
 	ctx.restore()
 }

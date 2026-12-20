@@ -97,7 +97,15 @@ describe('slot color and text', () => {
 	}
 
 	it('keeps a valid color and a valid text', () => {
-		const text = { ...defaultText(), content: 'Été 2026', font: 'script' as const, size: 90 }
+		const text = {
+			...defaultText(),
+			content: 'Été 2026',
+			font: 'script' as const,
+			size: 90,
+			underline: true,
+			strike: true,
+			uppercase: true
+		}
 		const slot = withSlot({ fill: '#ff8800', text })
 		expect(slot.fill).toBe('#ff8800')
 		expect(slot.text).toEqual(text)
@@ -127,6 +135,17 @@ describe('slot color and text', () => {
 			lineHeight: 0.8
 		})
 		expect(withSlot({ text: { ...defaultText(), content: '   ' } })).not.toHaveProperty('text')
+	})
+
+	it('gives the default styles to an old text: no underline, no line through, no capitals', () => {
+		const slot = withSlot({ text: { content: 'Titre', bold: true } })
+		expect(slot.text).toMatchObject({
+			bold: true,
+			underline: false,
+			strike: false,
+			uppercase: false
+		})
+		expect(withSlot({ text: { content: 'Titre' } }).text?.bold).toBe(false)
 	})
 
 	it('keeps the old slot format when there is no color and no text', () => {
