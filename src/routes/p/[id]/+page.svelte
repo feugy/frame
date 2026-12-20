@@ -1,21 +1,13 @@
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation'
 	import { page } from '$app/state'
-	import {
-		ArrowLeft,
-		CircleAlert,
-		CircleCheck,
-		CircleDot,
-		CloudCheck,
-		LoaderCircle,
-		Redo2,
-		Save,
-		Undo2
-	} from '@lucide/svelte'
+	import { CircleAlert, CircleCheck, LoaderCircle, Redo2, Save, Undo2 } from '@lucide/svelte'
 	import Composer from '#lib/components/Composer.svelte'
 	import ExportPanel from '#lib/components/ExportPanel.svelte'
 	import Inspector from '#lib/components/Inspector.svelte'
 	import Library from '#lib/components/Library.svelte'
+	import ModeTabs from '#lib/components/ModeTabs.svelte'
+	import logo from '#lib/assets/favicon.svg'
 	import TemplateLibrary from '#lib/components/TemplateLibrary.svelte'
 	import { Editor } from '#lib/client/editor.svelte.ts'
 	import { FORMATS } from '#lib/project.ts'
@@ -188,28 +180,32 @@
 
 <div class="flex min-h-dvh flex-col bg-neutral-100">
 	<header
-		class="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-neutral-200 bg-white/90 px-4 py-2 backdrop-blur"
+		class="sticky top-0 z-20 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-b border-neutral-200 bg-white/90 px-4 py-2 backdrop-blur md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
 	>
 		<a
 			href="/"
-			class="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-900 hover:text-sky-600"
+			class="justify-self-start rounded-md p-0.5 hover:bg-neutral-100"
+			title="Retour aux projets"
+			aria-label="Retour aux projets"
 		>
-			<ArrowLeft class="size-4" />
-			Frame
+			<img src={logo} alt="" class="size-7" />
 		</a>
-		<input
-			type="text"
-			aria-label="Nom du projet"
-			value={editor.doc.name}
-			maxlength="120"
-			class="w-56 rounded-md border-transparent bg-transparent px-2 py-1 text-sm font-medium hover:border-neutral-300 focus:border-sky-500"
-			oninput={(event) => editor.setName(event.currentTarget.value)}
-			onchange={(event) => {
-				if (!event.currentTarget.value.trim()) editor.setName('Sans titre')
-				editor.commit()
-			}}
-		/>
-		<div class="ml-auto flex items-center gap-2">
+		<div class="order-last col-span-2 justify-self-center md:order-none md:col-span-1">
+			<ModeTabs mode={editor.mode} onmode={selectMode} />
+		</div>
+		<div class="flex min-w-0 items-center justify-end gap-2">
+			<input
+				type="text"
+				aria-label="Nom du projet"
+				value={editor.doc.name}
+				maxlength="120"
+				class="w-64 min-w-0 rounded-md border-transparent bg-transparent px-2 py-1 text-right text-sm font-medium hover:border-neutral-300 focus:border-sky-500"
+				oninput={(event) => editor.setName(event.currentTarget.value)}
+				onchange={(event) => {
+					if (!event.currentTarget.value.trim()) editor.setName('Sans titre')
+					editor.commit()
+				}}
+			/>
 			<button
 				type="button"
 				class="btn"
@@ -230,32 +226,23 @@
 			>
 				<Redo2 class="size-4" />
 			</button>
-			<span
-				class="inline-flex w-48 items-center justify-end gap-1.5 text-right text-xs text-neutral-500"
-				aria-live="polite"
-			>
-				{#if editor.saving}
-					<LoaderCircle class="size-3.5 shrink-0 animate-spin" />
-					Enregistrement…
-				{:else if editor.uploading}
-					<LoaderCircle class="size-3.5 shrink-0 animate-spin" />
-					Envoi des images…
-				{:else if editor.dirty}
-					<CircleDot class="size-3.5 shrink-0 text-amber-500" />
-					Modifications non enregistrées
-				{:else}
-					<CloudCheck class="size-3.5 shrink-0 text-emerald-600" />
-					Enregistré
-				{/if}
-			</span>
 			<button
 				type="button"
-				class="inline-flex items-center gap-1.5 rounded-md bg-neutral-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-neutral-700 disabled:opacity-50"
-				title="Enregistrer (⌘S)"
+				class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-neutral-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-neutral-700 disabled:opacity-50"
+				title={editor.saving
+					? 'Enregistrement…'
+					: editor.uploading
+						? 'Envoi des images…'
+						: 'Enregistrer (⌘S)'}
+				aria-busy={editor.saving || editor.uploading > 0}
 				disabled={editor.saving || editor.uploading > 0 || !editor.dirty}
 				onclick={() => editor.save()}
 			>
-				<Save class="size-4" />
+				{#if editor.saving || editor.uploading}
+					<LoaderCircle class="size-4 animate-spin" />
+				{:else}
+					<Save class="size-4" />
+				{/if}
 				Enregistrer
 			</button>
 		</div>
@@ -284,7 +271,7 @@
 			<div
 				class="min-h-0 flex-1 rounded-xl border border-neutral-200 bg-white p-4 lg:overflow-y-auto"
 			>
-				<Inspector {editor} onmode={selectMode} />
+				<Inspector {editor} />
 			</div>
 			{#if editor.mode === 'image'}
 				<div class="shrink-0 rounded-xl border border-neutral-200 bg-white p-4">

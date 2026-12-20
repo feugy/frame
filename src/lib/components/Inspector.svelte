@@ -19,13 +19,7 @@
 	import TransformGroup from './TransformGroup.svelte'
 	import LayoutPanel from './LayoutPanel.svelte'
 
-	interface Props {
-		editor: Editor
-		/** Changes the edit mode (the page keeps it in the URL). */
-		onmode: (mode: 'image' | 'layout') => void
-	}
-
-	let { editor, onmode }: Props = $props()
+	let { editor }: { editor: Editor } = $props()
 
 	const doc = $derived(editor.doc)
 	const selected = $derived(editor.selected)
@@ -50,30 +44,6 @@
 {/snippet}
 
 <div class="flex flex-col gap-6">
-	<div
-		class="grid grid-cols-2 gap-1 rounded-lg bg-neutral-100 p-1 text-sm"
-		role="tablist"
-		aria-label="Mode"
-	>
-		{#each [{ key: 'layout', label: 'Mise en page', icon: LayoutGrid }, { key: 'image', label: 'Image', icon: SlidersHorizontal }] as const as item (item.key)}
-			<button
-				type="button"
-				role="tab"
-				aria-selected={editor.mode === item.key}
-				class={[
-					'inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 font-medium',
-					editor.mode === item.key
-						? 'bg-white text-neutral-900 shadow-sm'
-						: 'text-neutral-500 hover:text-neutral-800'
-				]}
-				onclick={() => onmode(item.key)}
-			>
-				<item.icon class="size-4" />
-				{item.label}
-			</button>
-		{/each}
-	</div>
-
 	{#if editor.mode === 'layout'}
 		<LayoutPanel {editor} />
 	{:else}
