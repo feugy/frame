@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { createProject, defaultLayout, sameLayout, sanitizeProject } from './project'
+import {
+	createProject,
+	defaultLayout,
+	isId,
+	sameLayout,
+	sanitizeProject,
+	sanitizeTemplate,
+	STARTER_TEMPLATES
+} from './project'
 
 const ID = '94710724-aed9-4c67-8009-eb944bed5557'
 
@@ -32,5 +40,34 @@ describe('project', () => {
 		const project = sanitizeProject(old, ID)
 		expect(project).not.toHaveProperty('templateId')
 		expect(sameLayout(project.layout, old.layout)).toBe(true)
+	})
+})
+
+describe('starter templates', () => {
+	it('have valid and different ids', () => {
+		const ids = STARTER_TEMPLATES.map((template) => template.id)
+		expect(ids.every((id) => isId(id))).toBe(true)
+		expect(new Set(ids).size).toBe(ids.length)
+	})
+
+	it('stay the same after validation, and cover each cell of the grid once', () => {
+		for (const template of STARTER_TEMPLATES) {
+			const saved = sanitizeTemplate(structuredClone(template), template.id)
+			expect(saved.name).toBe(template.name)
+			expect(sameLayout(saved.layout, template.layout)).toBe(true)
+			const { columns, rows, areas } = template.layout
+			const cells = areas.flatMap((area) =>
+				Array.from({ length: area.cols * area.rows }, (_, i) => [
+					area.col + (i % area.cols),
+					area.row + Math.floor(i / area.cols)
+				])
+			)
+			expect(cells).toHaveLength(columns * rows)
+			expect(new Set(cells.map(([col, row]) => `${col},${row}`)).size).toBe(columns * rows)
+		}
+	})
+
+	it('start with the layout of a new project', () => {
+		expect(sameLayout(STARTER_TEMPLATES[0].layout, defaultLayout())).toBe(true)
 	})
 })

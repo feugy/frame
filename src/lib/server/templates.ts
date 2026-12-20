@@ -1,9 +1,27 @@
 import { error } from '@sveltejs/kit'
 import { randomUUID } from 'node:crypto'
-import { isId, sanitizeTemplate, type Template } from '../project'
+import { isId, sanitizeTemplate, STARTER_TEMPLATES, type Template } from '../project'
 import { readBytes, storage } from './storage'
 
 const templateKey = (id: string) => `templates/${id}.json`
+
+/** Marker: the starter templates were saved once in this storage. */
+const SEEDED_KEY = 'templates/seeded.json'
+let seeded = false
+
+/**
+ * Saves the starter templates once, so that a new storage does not start empty.
+ * The marker stays: deleted starter templates do not come back.
+ */
+async function seedTemplates() {
+	if (seeded) return
+	if (!(await storage().read(SEEDED_KEY, { fresh: true }))) {
+		await Promise.all(STARTER_TEMPLATES.map((template) => writeTemplate(structuredClone(template))))
+		const marker = JSON.stringify({ seededAt: new Date().toISOString() })
+		await storage().write(SEEDED_KEY, new TextEncoder().encode(marker), 'application/json')
+	}
+	seeded = true
+}
 
 async function readTemplate(id: string): Promise<Template | null> {
 	if (!isId(id)) return null
@@ -19,6 +37,7 @@ async function writeTemplate(template: Template) {
 
 /** The saved templates, by name. */
 export async function listTemplates(): Promise<Template[]> {
+	await seedTemplates()
 	const ids = (await storage().list('templates/'))
 		.map((entry) => /^templates\/([^/]+)\.json$/.exec(entry.key)?.[1])
 		.filter((id): id is string => isId(id))

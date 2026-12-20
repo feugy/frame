@@ -208,6 +208,31 @@ export const defaultLayout = (): Layout => ({
 	areas: areasWithBig(3, 3)
 })
 
+/**
+ * Starter templates. The server saves them once in a new storage: after that, they are normal
+ * templates (the user can change, rename or delete them). Fixed ids: a second save is the same.
+ */
+export const STARTER_TEMPLATES: readonly Template[] = [
+	{
+		id: '5b7c1f0e-2a3d-4e6f-8a9b-0c1d2e3f4a01',
+		name: 'Classique 3 × 3',
+		updatedAt: '2026-12-20T00:00:00.000Z',
+		layout: defaultLayout()
+	},
+	{
+		id: '5b7c1f0e-2a3d-4e6f-8a9b-0c1d2e3f4a02',
+		name: 'Portrait 3 × 4',
+		updatedAt: '2026-12-20T00:00:00.000Z',
+		layout: { ...baseLayout(), format: 'portrait', columns: 3, rows: 4, areas: areasWithBig(3, 4) }
+	},
+	{
+		id: '5b7c1f0e-2a3d-4e6f-8a9b-0c1d2e3f4a03',
+		name: 'Carré 2 × 2',
+		updatedAt: '2026-12-20T00:00:00.000Z',
+		layout: { ...baseLayout(), format: 'square', columns: 2, rows: 2, areas: singleAreas(2, 2) }
+	}
+]
+
 export function createProject(id: string, name = 'Sans titre'): Project {
 	const now = new Date().toISOString()
 	const layout = defaultLayout()

@@ -11,7 +11,7 @@ Frame is a web app to make image compositions (grids) for Instagram.
 - Inner margin (gap), outer margin, image border, corner radius, background color and border color. Each slider has an editable value with its unit (px, %, °).
 - Global rotation, zoom and position of the grid. The image edges cut the grid.
 - The same "Transformation" actions for an image and for the grid: −90°, +90°, horizontal and vertical mirror, "Couvrir" (fill), "Ajuster" (show all), "Centrer". For the grid, a mirror changes the places of the areas; each image stays with its area and is not mirrored.
-- Layout templates, shared by all projects: a click applies a template to the project (a copy: the project and the template are not linked). The "⋯" menu of a template renames it, saves the current layout in it ("Enregistrer"), duplicates or deletes it; "Annuler" in the message undoes a save or a delete. The template with the same layout as the project has a blue frame.
+- Layout templates, shared by all projects: a click applies a template to the project (a copy: the project and the template are not linked). The "⋯" menu of a template renames it, saves the current layout in it ("Enregistrer"), duplicates or deletes it; "Annuler" in the message undoes a save or a delete. The template with the same layout as the project has a blue frame. A new storage starts with three starter templates ("Classique 3 × 3", "Portrait 3 × 4", "Carré 2 × 2"), saved once: deleted starter templates do not come back.
 - Drag an image to an other area to swap the images.
 - Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by any angle (slider, field, two fingers, Option + arrows), horizontal and vertical mirror, "Couvrir" (fill the area), "Ajuster" (show the whole image), "Centrer".
 - Undo and redo.
@@ -77,6 +77,7 @@ projects/<projectId>/project.json        project data
 projects/<projectId>/preview.jpg         480 px preview for the project list
 projects/<projectId>/images/<imageId>.jpg
 templates/<templateId>.json              saved layout templates (shared by all projects)
+templates/seeded.json                   marker: the starter templates were saved once
 ```
 
 The browser decodes each image, applies the EXIF orientation, limits the longest side to 4096 px and encodes it as JPEG. This also removes the metadata (for example GPS data).
