@@ -87,12 +87,13 @@
 							{/if}
 						</span>
 					</button>
-					<div class="absolute top-2 right-2">
+					<!-- Same place and shape as the template card button: bottom right of the card content. -->
+					<div class="absolute right-1.5 bottom-1.5 flex">
 						<CardMenu
 							label="Actions pour « {image.name || 'Image sans nom'} »"
 							firstColumn={index % 2 === 0}
 							width={224}
-							buttonClass="flex size-6 items-center justify-center rounded-full bg-white/90 text-neutral-700 shadow ring-1 ring-black/10 hover:bg-white hover:text-neutral-900"
+							buttonClass="flex size-5 shrink-0 items-center justify-center rounded bg-white/90 text-neutral-500 hover:bg-white hover:text-neutral-900"
 						>
 							{#snippet children(close)}
 								<div class="mb-1 border-b border-neutral-100 px-3 pt-1 pb-2">
