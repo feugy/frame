@@ -1,24 +1,23 @@
 <script lang="ts">
 	import {
 		BookmarkPlus,
-		Combine,
+		Crop,
 		Crosshair,
 		Expand,
-		Grid2x2,
 		Grid3x3,
-		Info,
 		LayoutTemplate,
-		MousePointerClick,
 		Minus,
 		Palette,
+		PaintBucket,
 		Plus,
 		RectangleVertical,
+		RotateCw,
 		Save,
 		Square,
-		Trash2
+		Trash2,
+		ZoomIn
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
-	import { canResizeArea } from '#lib/grid.ts'
 	import {
 		FORMATS,
 		type Format,
@@ -27,32 +26,24 @@
 		type StyleKey,
 		type Template
 	} from '#lib/project.ts'
-	import AngleField from './AngleField.svelte'
+	import GroupTitle from './GroupTitle.svelte'
 	import LayoutPreview from './LayoutPreview.svelte'
+	import NumberField from './NumberField.svelte'
 
 	let { editor }: { editor: Editor } = $props()
 
 	const layout = $derived(editor.doc.layout)
 	const current = $derived(editor.template)
-	const selectedArea = $derived(editor.selectedArea)
-	const area = $derived(selectedArea === null ? undefined : layout.areas[selectedArea])
 
-	/** True, or the reason why the area cannot take this size. */
-	function canGrow(index: number, cols: number, rows: number): true | string {
-		const target = layout.areas[index]
-		if (!target) return 'Aucune case'
-		if (target.col + cols > layout.columns || target.row + rows > layout.rows)
-			return 'Bord de la grille'
-		return canResizeArea(layout.areas, index, cols, rows, layout.columns, layout.rows)
-			? true
-			: 'Une case fusionnée voisine bloque. Réduisez-la, ou glissez sur les cases pour les fusionner.'
-	}
-
-	const ROW =
-		'grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_3.5rem] items-center gap-x-3 gap-y-3 text-sm'
+	/** Icon, slider, value. */
+	const ICON_ROW =
+		'grid grid-cols-[1.25rem_minmax(5rem,1fr)_4rem] items-center gap-x-2.5 gap-y-3 text-sm'
+	/** Label, slider, value. */
+	const LABEL_ROW =
+		'grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
 
 	const sliders: { key: StyleKey; label: string }[] = [
-		{ key: 'gap', label: 'Espacement' },
+		{ key: 'gap', label: 'Marge intérieure' },
 		{ key: 'padding', label: 'Marge extérieure' },
 		{ key: 'borderWidth', label: 'Bordure' },
 		{ key: 'radius', label: 'Arrondi' }
@@ -87,48 +78,6 @@
 	}
 </script>
 
-{#snippet title(Icon: typeof Square, text: string)}
-	<h3
-		class="mb-3 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-neutral-500 uppercase"
-	>
-		<Icon class="size-4" />
-		{text}
-	</h3>
-{/snippet}
-
-{#snippet span(
-	label: string,
-	value: number,
-	grow: true | string,
-	onchange: (value: number) => void
-)}
-	<div class="flex items-center justify-between gap-2 text-sm">
-		<span class="text-neutral-700">{label}</span>
-		<div class="flex items-center gap-1">
-			<button
-				type="button"
-				class="btn px-1.5 py-1"
-				aria-label="{label} : une case de moins"
-				disabled={value <= 1}
-				onclick={() => onchange(value - 1)}
-			>
-				<Minus class="size-3.5" />
-			</button>
-			<span class="w-14 text-center text-xs tabular-nums">{value} case{value > 1 ? 's' : ''}</span>
-			<button
-				type="button"
-				class="btn px-1.5 py-1"
-				aria-label="{label} : une case de plus"
-				title={grow === true ? undefined : grow}
-				disabled={grow !== true}
-				onclick={() => onchange(value + 1)}
-			>
-				<Plus class="size-3.5" />
-			</button>
-		</div>
-	</div>
-{/snippet}
-
 {#snippet stepper(label: string, value: number, onchange: (value: number) => void)}
 	<div class="flex items-center justify-between gap-2 text-sm">
 		<span class="text-neutral-700">{label}</span>
@@ -156,9 +105,9 @@
 	</div>
 {/snippet}
 
-<div class="flex flex-col gap-6">
-	<section>
-		{@render title(LayoutTemplate, 'Modèles')}
+<div class="flex flex-col gap-7">
+	<section class="flex flex-col gap-3">
+		<GroupTitle icon={LayoutTemplate} title="Modèle" />
 		<ul class="grid grid-cols-3 gap-2">
 			{#each editor.templates as template (template.id)}
 				{@const active = template.id === editor.doc.templateId}
@@ -199,7 +148,7 @@
 				</li>
 			{/each}
 		</ul>
-		<div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+		<div class="grid grid-cols-2 gap-2 text-xs">
 			<button type="button" class="btn" onclick={saveAs}>
 				<BookmarkPlus class="size-4" /> Nouveau modèle
 			</button>
@@ -220,8 +169,12 @@
 		</div>
 	</section>
 
-	<section>
-		{@render title(Grid3x3, 'Grille')}
+	<section class="flex flex-col gap-3">
+		<GroupTitle
+			icon={Grid3x3}
+			title="Grille"
+			help="Glissez d'une case à une autre, sur l'aperçu, pour les fusionner."
+		/>
 		<div class="flex flex-col gap-3">
 			<div class="flex items-center justify-between gap-2 text-sm">
 				<span class="text-neutral-700">Format</span>
@@ -243,55 +196,60 @@
 				editor.setGridSize(value, layout.rows)
 			)}
 			{@render stepper('Lignes', layout.rows, (value) => editor.setGridSize(layout.columns, value))}
-			<div class="flex flex-col gap-2">
-				{#if area && selectedArea !== null}
-					{@const index = selectedArea}
-					<p
-						class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-neutral-500 uppercase"
-					>
-						<Combine class="size-4" /> Case sélectionnée
-					</p>
-					{@render span('Largeur', area.cols, canGrow(index, area.cols + 1, area.rows), (value) =>
-						editor.setSpan(index, value, area.rows)
-					)}
-					{@render span('Hauteur', area.rows, canGrow(index, area.cols, area.rows + 1), (value) =>
-						editor.setSpan(index, area.cols, value)
-					)}
-					<button
-						type="button"
-						class="btn text-xs"
-						disabled={area.cols === 1 && area.rows === 1}
-						onclick={() => editor.split(index)}
-					>
-						<Grid2x2 class="size-4" /> Séparer en cases simples
-					</button>
-				{:else}
-					<p class="flex gap-1.5 text-xs text-neutral-600">
-						<MousePointerClick class="mt-px size-3.5 shrink-0" />
-						<span>
-							Cliquez sur une case pour changer sa taille. Glissez d'une case à une autre pour les
-							fusionner.
-						</span>
-					</p>
-				{/if}
-				<p class="text-xs text-neutral-500">
-					Les images des cases couvertes retournent dans la liste.
-				</p>
-			</div>
-			<button type="button" class="btn text-xs" onclick={() => editor.splitAll()}>
-				<Grid3x3 class="size-4" /> Tout séparer
-			</button>
+		</div>
+	</section>
 
-			<div class={ROW}>
+	<section class="flex flex-col gap-3">
+		<GroupTitle
+			icon={Crop}
+			title="Cadrage"
+			help="Zoom et rotation de toute la grille. Les bords de l'image coupent la grille. Sur l'aperçu : ⌥ ou Espace + glisser pour déplacer la grille, ⌥ + molette pour la zoomer. « Couvrir » choisit le plus petit zoom qui remplit l'image. Double-clic sur un curseur pour le remettre à zéro."
+		/>
+		<div class="flex flex-col gap-3">
+			<div class={ICON_ROW}>
 				<label class="contents">
-					<span class="text-neutral-700">Rotation</span>
+					<span class="flex justify-center text-neutral-500" title="Zoom">
+						<ZoomIn class="size-4" />
+						<span class="sr-only">Zoom de la grille</span>
+					</span>
+					<input
+						type="range"
+						min={Math.log(LAYOUT_LIMITS.zoom.min)}
+						max={Math.log(LAYOUT_LIMITS.zoom.max)}
+						step="0.01"
+						value={Math.log(layout.zoom)}
+						title="Zoom de la grille. Double-clic pour revenir à 100 %"
+						class="w-full min-w-0 accent-sky-500"
+						oninput={(event) =>
+							editor.setTransform({ zoom: Math.exp(Number(event.currentTarget.value)) })}
+						onchange={() => editor.commit()}
+						ondblclick={() => {
+							editor.setTransform({ zoom: 1 })
+							editor.commit()
+						}}
+					/>
+				</label>
+				<NumberField
+					label="Zoom de la grille"
+					unit="%"
+					value={layout.zoom * 100}
+					min={LAYOUT_LIMITS.zoom.min * 100}
+					max={LAYOUT_LIMITS.zoom.max * 100}
+					oninput={(percent) => editor.setTransform({ zoom: percent / 100 })}
+					oncommit={() => editor.commit()}
+				/>
+				<label class="contents">
+					<span class="flex justify-center text-neutral-500" title="Rotation">
+						<RotateCw class="size-4" />
+						<span class="sr-only">Rotation de la grille</span>
+					</span>
 					<input
 						type="range"
 						min="-180"
 						max="180"
 						step="0.1"
 						value={layout.rotation}
-						title="Double-clic pour revenir à 0°"
+						title="Rotation de la grille. Double-clic pour revenir à 0°"
 						class="w-full min-w-0 accent-sky-500"
 						oninput={(event) =>
 							editor.setTransform({ rotation: Number(event.currentTarget.value) })}
@@ -302,38 +260,16 @@
 						}}
 					/>
 				</label>
-				<AngleField
-					label="Rotation de la grille, en degrés"
+				<NumberField
+					label="Rotation de la grille"
+					unit="°"
+					decimals={1}
+					step={1}
+					shiftStep={0.1}
 					value={layout.rotation}
 					oninput={(rotation) => editor.setTransform({ rotation })}
 					oncommit={() => editor.commit()}
-					onstep={(step) => {
-						editor.setTransform({ rotation: layout.rotation + step })
-						editor.commit()
-					}}
 				/>
-				<label class="contents">
-					<span class="text-neutral-700">Zoom</span>
-					<input
-						type="range"
-						min={Math.log(LAYOUT_LIMITS.zoom.min)}
-						max={Math.log(LAYOUT_LIMITS.zoom.max)}
-						step="0.01"
-						value={Math.log(layout.zoom)}
-						title="Double-clic pour revenir à 100 %"
-						class="w-full min-w-0 accent-sky-500"
-						oninput={(event) =>
-							editor.setTransform({ zoom: Math.exp(Number(event.currentTarget.value)) })}
-						onchange={() => editor.commit()}
-						ondblclick={() => {
-							editor.setTransform({ zoom: 1 })
-							editor.commit()
-						}}
-					/>
-					<span class="text-right text-xs text-neutral-500 tabular-nums">
-						{Math.round(layout.zoom * 100)}%
-					</span>
-				</label>
 			</div>
 			<div class="grid grid-cols-2 gap-2 text-xs">
 				<button
@@ -354,50 +290,59 @@
 					<Crosshair class="size-4" /> Centrer
 				</button>
 			</div>
-			<p class="flex gap-1.5 text-xs text-neutral-500">
-				<Info class="mt-px size-3.5 shrink-0" />
-				<span>⌥ ou Espace + glisser pour déplacer la grille. ⌥ + molette pour la zoomer.</span>
-			</p>
 		</div>
 	</section>
 
-	<section>
-		{@render title(Palette, 'Style')}
-		<div class="flex flex-col gap-3">
-			<div class={ROW}>
-				{#each sliders as { key, label } (key)}
-					{@const limits = LAYOUT_LIMITS[key]}
-					<label class="contents">
-						<span class="text-neutral-700">{label}</span>
-						<input
-							type="range"
-							min={limits.min}
-							max={limits.max}
-							step={limits.step}
-							value={layout[key]}
-							class="w-full min-w-0 accent-sky-500"
-							oninput={(event) => editor.setLayout(key, Number(event.currentTarget.value))}
-							onchange={() => editor.commit()}
-						/>
-						<span class="text-right text-xs text-neutral-500 tabular-nums">{layout[key]}</span>
-					</label>
-				{/each}
-			</div>
-			<div class="flex gap-4">
-				{#each colors as { key, label } (key)}
-					<label class="flex items-center gap-2 text-sm text-neutral-700">
-						<input
-							type="color"
-							value={layout[key]}
-							class="size-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
-							oninput={(event) => editor.setLayout(key, event.currentTarget.value)}
-							onchange={() => editor.commit()}
-						/>
-						{label}
-					</label>
-				{/each}
-			</div>
-			<p class="text-xs text-neutral-500">Valeurs en pixels pour une image de 1080 px de large.</p>
+	<section class="flex flex-col gap-3">
+		<GroupTitle
+			icon={Palette}
+			title="Style"
+			help="Valeurs en pixels pour une image de 1080 px de large. À l'export, elles suivent la taille choisie."
+		/>
+		<div class={LABEL_ROW}>
+			{#each sliders as { key, label } (key)}
+				{@const limits = LAYOUT_LIMITS[key]}
+				<label class="contents">
+					<span class="text-neutral-700">{label}</span>
+					<input
+						type="range"
+						min={limits.min}
+						max={limits.max}
+						step={limits.step}
+						value={layout[key]}
+						class="w-full min-w-0 accent-sky-500"
+						oninput={(event) => editor.setLayout(key, Number(event.currentTarget.value))}
+						onchange={() => editor.commit()}
+					/>
+				</label>
+				<NumberField
+					{label}
+					unit="px"
+					value={layout[key]}
+					min={limits.min}
+					max={limits.max}
+					oninput={(value) => editor.setLayout(key, value)}
+					oncommit={() => editor.commit()}
+				/>
+			{/each}
+		</div>
+	</section>
+
+	<section class="flex flex-col gap-3">
+		<GroupTitle icon={PaintBucket} title="Couleur" />
+		<div class="flex gap-4">
+			{#each colors as { key, label } (key)}
+				<label class="flex items-center gap-2 text-sm text-neutral-700">
+					<input
+						type="color"
+						value={layout[key]}
+						class="size-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+						oninput={(event) => editor.setLayout(key, event.currentTarget.value)}
+						onchange={() => editor.commit()}
+					/>
+					{label}
+				</label>
+			{/each}
 		</div>
 	</section>
 </div>

@@ -6,14 +6,12 @@ Frame is a web app to make image compositions (grids) for Instagram.
 - Two separate modes:
   - "Image" mode: add, place, swap and crop the images. The grid does not change.
   - "Mise en page" mode: change the grid. The images do not change (the image list is locked).
-- Grid of 1 to 6 columns and 1 to 6 rows. One image for each area. In "Mise en page" mode, an area can cover a rectangle of cells:
-  - click an area, then set its width and height (in cells), or split it;
-  - drag across the cells to merge them.
-- Gap, outer margin, image border, corner radius, background color and border color.
-- Global rotation, zoom and position of the grid. The image edges cut the grid. "Couvrir" finds the smallest zoom that fills the image.
-- Layout templates: apply a template to a project (a copy), save the current layout as a new template, or overwrite a saved template. Three built-in templates.
+- Grid of 1 to 6 columns and 1 to 6 rows. One image for each area. In "Mise en page" mode, drag across the cells to merge them into one area.
+- Inner margin (gap), outer margin, image border, corner radius, background color and border color. Each slider has an editable value with its unit (px, %, °).
+- Global rotation, zoom and position of the grid. The image edges cut the grid. "Couvrir" finds the smallest zoom that fills the image, "Centrer" puts the grid back in the center.
+- Layout templates: apply a template to a project (a copy), save the current layout as a new template, or overwrite a saved template. Two built-in templates.
 - Drag an image to an other area to swap the images.
-- Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by any angle (slider, field, two fingers, Option + arrows), horizontal and vertical mirror, fill or fit.
+- Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by any angle (slider, field, two fingers, Option + arrows), horizontal and vertical mirror, "Couvrir" (fill the area), "Ajuster" (show the whole image), "Centrer".
 - Undo and redo.
 - Save a project and open it again later. Projects of version 1 (fixed 3 × 3 grid) open as a 3 × 3 layout.
 - Export as JPEG, PNG or WebP, 1080, 1440 or 2160 px wide. The export panel stays visible under the settings.

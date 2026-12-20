@@ -1,13 +1,13 @@
 <script lang="ts">
 	import {
 		Crop,
+		Crosshair,
 		Expand,
 		FileImage,
 		CaretsToAxisDashedHorizontal,
 		CaretsToAxisDashedVertical,
 		ImageMinus,
 		ImagePlus,
-		Info,
 		LayoutGrid,
 		MousePointerClick,
 		RotateCcw,
@@ -21,7 +21,8 @@
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import { minZoom } from '#lib/layout.ts'
 	import { ZOOM_MAX } from '#lib/project.ts'
-	import AngleField from './AngleField.svelte'
+	import GroupTitle from './GroupTitle.svelte'
+	import NumberField from './NumberField.svelte'
 	import LayoutPanel from './LayoutPanel.svelte'
 
 	let { editor }: { editor: Editor } = $props()
@@ -36,7 +37,7 @@
 
 	/** Icon, slider, value: the slider gets the space. */
 	const ROW =
-		'grid grid-cols-[1.25rem_minmax(5rem,1fr)_3.5rem] items-center gap-x-2.5 gap-y-3 text-sm'
+		'grid grid-cols-[1.25rem_minmax(5rem,1fr)_4rem] items-center gap-x-2.5 gap-y-3 text-sm'
 </script>
 
 {#snippet section(Icon: typeof LayoutGrid, title: string)}
@@ -121,37 +122,16 @@
 					</div>
 
 					<div class="mt-3 flex flex-col gap-3">
-						<div class="flex items-center justify-between">
-							<h3
-								class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-neutral-500 uppercase"
-							>
-								<Crop class="size-4" /> Cadrage
-							</h3>
-							<span class="group/tip relative">
-								<button
-									type="button"
-									class="flex size-6 items-center justify-center rounded-full text-neutral-400 hover:text-neutral-700 focus:text-neutral-700"
-									aria-label="Aide pour le cadrage"
-									aria-describedby="crop-help"
-								>
-									<Info class="size-4" />
-								</button>
-								<span
-									id="crop-help"
-									role="tooltip"
-									class="pointer-events-none absolute top-full right-0 z-30 mt-1 hidden w-64 rounded-md bg-neutral-900 p-2.5 text-xs leading-relaxed text-white shadow-lg group-focus-within/tip:block group-hover/tip:block"
-								>
-									Glissez l'image pour la déplacer dans sa case. Molette ou pincement pour zoomer.
-									Rotation à deux doigts, ou ⌥ + ← / → (Maj : 0,1°). Double-clic sur l'image pour
-									réinitialiser le cadrage. Double-clic sur un curseur pour le remettre à zéro.
-								</span>
-							</span>
-						</div>
+						<GroupTitle
+							icon={Crop}
+							title="Cadrage"
+							help="Glissez l'image pour la déplacer dans sa case. Molette ou pincement pour zoomer. Rotation à deux doigts, ou ⌥ + ← / → (Maj : 0,1°). « Couvrir » remplit la case, « Ajuster » montre toute l'image, « Centrer » remet l'image au centre. Double-clic sur un curseur pour le remettre à zéro."
+						/>
 						<div class={ROW}>
 							<label class="contents">
 								<span class="flex justify-center text-neutral-500" title="Zoom">
 									<ZoomIn class="size-4" />
-									<span class="sr-only">Zoom</span>
+									<span class="sr-only">Zoom de l'image</span>
 								</span>
 								<input
 									type="range"
@@ -166,14 +146,20 @@
 									onchange={() => editor.commit()}
 									ondblclick={() => editor.fill(index)}
 								/>
-								<span class="text-right text-xs text-neutral-500 tabular-nums">
-									{Math.round(slot.crop.zoom * 100)}%
-								</span>
 							</label>
+							<NumberField
+								label="Zoom de l'image"
+								unit="%"
+								value={slot.crop.zoom * 100}
+								min={Math.ceil(zoomMin * 100)}
+								max={ZOOM_MAX * 100}
+								oninput={(percent) => editor.setCrop(index, { zoom: percent / 100 })}
+								oncommit={() => editor.commit()}
+							/>
 							<label class="contents">
 								<span class="flex justify-center text-neutral-500" title="Rotation">
 									<RotateCw class="size-4" />
-									<span class="sr-only">Rotation</span>
+									<span class="sr-only">Rotation de l'image</span>
 								</span>
 								<input
 									type="range"
@@ -191,22 +177,48 @@
 									}}
 								/>
 							</label>
-							<AngleField
-								label="Angle de rotation, en degrés"
+							<NumberField
+								label="Rotation de l'image"
+								unit="°"
+								decimals={1}
+								step={1}
+								shiftStep={0.1}
 								value={slot.crop.rotation}
 								oninput={(degrees) => editor.setRotation(index, degrees)}
 								oncommit={() => editor.commit()}
-								onstep={(step) => editor.rotateBy(index, step)}
 							/>
+						</div>
+						<div class="grid grid-cols-3 gap-2 text-xs">
+							<button
+								type="button"
+								class="btn"
+								title="Zoom 100 % : l'image couvre toute la case"
+								onclick={() => editor.fill(index)}
+							>
+								<Expand class="size-4" /> Couvrir
+							</button>
+							<button
+								type="button"
+								class="btn"
+								title="L'image entière est visible dans la case"
+								onclick={() => editor.fit(index)}
+							>
+								<Shrink class="size-4" /> Ajuster
+							</button>
+							<button
+								type="button"
+								class="btn"
+								title="Remettre l'image au centre de la case, sans changer le zoom"
+								disabled={slot.crop.x === 0 && slot.crop.y === 0}
+								onclick={() => editor.centerImage(index)}
+							>
+								<Crosshair class="size-4" /> Centrer
+							</button>
 						</div>
 					</div>
 
 					<div class="mt-3 flex flex-col gap-3">
-						<h3
-							class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-neutral-500 uppercase"
-						>
-							<Wand class="size-4" /> Transformation
-						</h3>
+						<GroupTitle icon={Wand} title="Transformation" />
 						<div class="grid grid-cols-2 gap-2 text-xs">
 							<button
 								type="button"
@@ -241,22 +253,6 @@
 								onclick={() => editor.flip(index, 'vertical')}
 							>
 								<CaretsToAxisDashedHorizontal class="size-4" /> Miroir vertical
-							</button>
-							<button
-								type="button"
-								class="btn"
-								title="L'image couvre toute la case"
-								onclick={() => editor.fill(index)}
-							>
-								<Expand class="size-4" /> Remplir
-							</button>
-							<button
-								type="button"
-								class="btn"
-								title="L'image entière est visible"
-								onclick={() => editor.fit(index)}
-							>
-								<Shrink class="size-4" /> Ajuster
 							</button>
 						</div>
 					</div>

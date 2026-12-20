@@ -182,13 +182,6 @@ export const BUILTIN_TEMPLATES: readonly Template[] = [
 		layout: { ...baseLayout(), format: 'square', columns: 3, rows: 3, areas: areasWithBig(3, 3) }
 	},
 	{
-		id: 'grid',
-		name: 'Grille 3 × 3',
-		updatedAt: '2026-12-20T00:00:00.000Z',
-		builtin: true,
-		layout: { ...baseLayout(), format: 'square', columns: 3, rows: 3, areas: singleAreas(3, 3) }
-	},
-	{
 		id: 'portrait',
 		name: 'Portrait 3 × 4',
 		updatedAt: '2026-12-20T00:00:00.000Z',

@@ -394,6 +394,12 @@ export class Editor {
 		this.commit()
 	}
 
+	/** Puts the image back in the center of its frame. The zoom does not change. */
+	centerImage(index: number) {
+		this.setCrop(index, { x: 0, y: 0 })
+		this.commit()
+	}
+
 	fit(index: number) {
 		this.setCrop(index, { zoom: 0, x: 0, y: 0 })
 		this.commit()
