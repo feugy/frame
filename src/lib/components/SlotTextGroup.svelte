@@ -20,14 +20,14 @@
 
 	/** Label, slider, value. */
 	const ROW =
-		'grid grid-cols-[minmax(0,6.5rem)_minmax(4rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
+		'grid grid-cols-[minmax(0,8.5rem)_minmax(4rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
 
 	type NumberKey = 'size' | 'lineHeight' | 'letterSpacing' | 'padding'
 	const sliders: { key: NumberKey; label: string; unit: string; decimals: number }[] = [
 		{ key: 'size', label: 'Taille', unit: 'px', decimals: 0 },
 		{ key: 'lineHeight', label: 'Interlignage', unit: '×', decimals: 2 },
 		{ key: 'letterSpacing', label: 'Espacement', unit: 'px', decimals: 1 },
-		{ key: 'padding', label: 'Marge interne', unit: 'px', decimals: 0 }
+		{ key: 'padding', label: 'Distance aux bords', unit: 'px', decimals: 0 }
 	]
 
 	const aligns = [
