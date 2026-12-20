@@ -85,7 +85,7 @@
 		<div
 			role="menu"
 			aria-label={label}
-			class="fixed z-50 flex flex-col rounded-md border border-neutral-200 bg-white py-1 text-xs whitespace-nowrap shadow-lg"
+			class="fixed z-50 flex flex-col overflow-hidden rounded-md border border-neutral-200 bg-white text-xs whitespace-nowrap shadow-lg"
 			style:width="{width}px"
 			style:left="{at.left}px"
 			style:top={at.top === undefined ? undefined : `${at.top}px`}

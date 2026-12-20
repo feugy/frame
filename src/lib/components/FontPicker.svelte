@@ -24,8 +24,8 @@
 	const SAMPLE_LENGTH = 25
 	/** Height of an option with a text sample, in pixels. */
 	const OPTION_HEIGHT = 46
-	/** Maximum height of the list: 4 fonts, with the padding (8 px) and the border (2 px). */
-	const LIST_HEIGHT = 4 * OPTION_HEIGHT + 10
+	/** Maximum height of the list: 4 fonts, with the border (2 px). */
+	const LIST_HEIGHT = 4 * OPTION_HEIGHT + 2
 	/** Space between the list and the button or the window edges. */
 	const MARGIN = 8
 
@@ -174,7 +174,7 @@
 			tabindex="-1"
 			aria-label="Police"
 			aria-activedescendant="{id}-{keys[active]}"
-			class="fixed z-50 overflow-y-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg outline-none"
+			class="fixed z-50 overflow-y-auto rounded-md border border-neutral-200 bg-white shadow-lg outline-none"
 			style:left="{at.left}px"
 			style:width="{at.width}px"
 			style:max-height="{at.maxHeight}px"
