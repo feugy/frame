@@ -120,7 +120,7 @@
 						</button>
 					</div>
 
-					<div class="flex flex-col gap-3">
+					<div class="mt-3 flex flex-col gap-3">
 						<div class="flex items-center justify-between">
 							<h3
 								class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-neutral-500 uppercase"
@@ -201,7 +201,7 @@
 						</div>
 					</div>
 
-					<div class="flex flex-col gap-3">
+					<div class="mt-3 flex flex-col gap-3">
 						<h3
 							class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-neutral-500 uppercase"
 						>
