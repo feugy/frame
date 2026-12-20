@@ -39,6 +39,42 @@
 		'grid grid-cols-[1.25rem_minmax(5rem,1fr)_4rem] items-center gap-x-2.5 gap-y-3 text-sm'
 </script>
 
+{#snippet fillRow(index: number, fill: string | null | undefined)}
+	<!-- The color of the area: under the image and under the text. -->
+	<div class="flex items-center gap-2">
+		<PaintBucket class="size-4 shrink-0 text-neutral-400" />
+		<span
+			class="min-w-0 flex-1 text-sm text-neutral-700"
+			title="Couleur de la case : elle se voit là où la photo ne couvre pas la case, et sous le texte. Sans couleur, la couleur de bordure se voit."
+		>
+			Fond
+		</span>
+		{#if fill}
+			<button
+				type="button"
+				class="flex size-6 items-center justify-center rounded-full text-neutral-400 hover:bg-red-50 hover:text-red-700"
+				aria-label="Supprimer la couleur de fond"
+				title="Supprimer la couleur de fond"
+				onclick={() => {
+					editor.setFill(index, null)
+					editor.commit()
+				}}
+			>
+				<Trash2 class="size-4" />
+			</button>
+		{/if}
+		<input
+			type="color"
+			aria-label="Couleur de fond de la case"
+			title="Couleur de fond de la case"
+			class="size-6 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+			value={fill ?? doc.layout.borderColor}
+			oninput={(event) => editor.setFill(index, event.currentTarget.value)}
+			onchange={() => editor.commit()}
+		/>
+	</div>
+{/snippet}
+
 <div class="flex flex-col gap-6">
 	{#if selected === null || !slot}
 		<!-- No selection: the panel and the gestures change the grid. -->
@@ -74,6 +110,7 @@
 						<ImagePlus class="size-4" /> Choisir une photo
 					</button>
 				</div>
+				<div class="mt-3">{@render fillRow(selected, slot.fill)}</div>
 			{:else}
 				{@const index = selected}
 				{@const image = asset}
@@ -84,6 +121,7 @@
 							{image.name || 'Image sans nom'}
 						</span>
 					</div>
+					{@render fillRow(index, slot.fill)}
 
 					<div class="mt-3 flex flex-col gap-3">
 						<GroupTitle
@@ -173,39 +211,6 @@
 		{#if selected !== null && slot}
 			{@const index = selected}
 			<SlotTextGroup {editor} {index} />
-			<div class="flex flex-col gap-3">
-				<GroupTitle
-					icon={PaintBucket}
-					title="Fond"
-					help="Couleur de la case : elle se voit là où la photo ne couvre pas la case, et sous le texte. Sans couleur, la couleur de bordure se voit."
-				>
-					{#snippet actions()}
-						<input
-							type="color"
-							aria-label="Couleur de fond de la case"
-							title="Couleur de fond de la case"
-							class="size-6 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
-							value={slot.fill ?? doc.layout.borderColor}
-							oninput={(event) => editor.setFill(index, event.currentTarget.value)}
-							onchange={() => editor.commit()}
-						/>
-						{#if slot.fill}
-							<button
-								type="button"
-								class="flex size-6 items-center justify-center rounded-full text-neutral-400 hover:bg-red-50 hover:text-red-700"
-								aria-label="Supprimer la couleur de fond"
-								title="Supprimer la couleur de fond"
-								onclick={() => {
-									editor.setFill(index, null)
-									editor.commit()
-								}}
-							>
-								<Trash2 class="size-4" />
-							</button>
-						{/if}
-					{/snippet}
-				</GroupTitle>
-			</div>
 		{/if}
 	{/if}
 </div>
