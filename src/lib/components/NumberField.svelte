@@ -10,6 +10,8 @@
 		/** Arrow keys step, and step with Shift. */
 		step?: number
 		shiftStep?: number
+		/** Only accept numbers above 0: other keys are blocked, 0 is ignored. */
+		positive?: boolean
 		/** Live update while the user types or uses the arrows. */
 		oninput: (value: number) => void
 		/** End of the edit: record one undo step. */
@@ -25,6 +27,7 @@
 		max = Infinity,
 		step = 1,
 		shiftStep = step * 10,
+		positive = false,
 		oninput,
 		oncommit
 	}: Props = $props()
@@ -39,7 +42,8 @@
 	/** Accepts "12,5", "12.5", "-3" and "12,5 px". */
 	function parse(text: string) {
 		const number = Number(text.replace(',', '.').replace(unit, '').trim())
-		return text.trim() && Number.isFinite(number) ? clamp(number) : null
+		if (!text.trim() || !Number.isFinite(number) || (positive && number <= 0)) return null
+		return clamp(number)
 	}
 </script>
 
@@ -56,6 +60,10 @@
 			draft = event.currentTarget.value
 			const number = parse(draft)
 			if (number !== null) oninput(number)
+		}}
+		onbeforeinput={(event) => {
+			// Digits and decimal separators only: no sign.
+			if (positive && event.data && /[^\d.,]/.test(event.data)) event.preventDefault()
 		}}
 		onchange={() => {
 			draft = null

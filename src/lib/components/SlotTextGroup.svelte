@@ -2,7 +2,6 @@
 	import {
 		Bold,
 		Italic,
-		Minus,
 		Pilcrow,
 		Plus,
 		TextAlignCenter,
@@ -26,7 +25,7 @@
 	const ROW =
 		'grid grid-cols-[minmax(0,8.5rem)_minmax(4rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
 
-	/** Step of the size buttons, in pixels. */
+	/** Step of the size field arrow keys, in pixels. */
 	const SIZE_STEP = 2
 
 	type NumberKey = 'lineHeight' | 'letterSpacing' | 'padding'
@@ -63,12 +62,6 @@
 	function apply(change: Partial<SlotText>) {
 		editor.setText(index, change)
 		editor.commit()
-	}
-
-	function resize(delta: number) {
-		if (!text) return
-		const { min, max } = TEXT_LIMITS.size
-		apply({ size: Math.min(max, Math.max(min, text.size + delta)) })
 	}
 
 	/** The pointer down on the button would end the edition (blur): keep the focus in the text. */
@@ -151,45 +144,19 @@
 					<option value={key} style:font-family={font.family}>{font.label}</option>
 				{/each}
 			</select>
-			<!-- The size, then + over - . -->
-			<div class="flex shrink-0 items-center gap-1.5">
-				<div class="w-16">
-					<NumberField
-						label="Taille du texte"
-						unit="px"
-						value={text.size}
-						min={TEXT_LIMITS.size.min}
-						max={TEXT_LIMITS.size.max}
-						step={SIZE_STEP}
-						shiftStep={SIZE_STEP * 5}
-						oninput={(size) => editor.setText(index, { size })}
-						oncommit={() => editor.commit()}
-					/>
-				</div>
-				<div class="flex flex-col">
-					<button
-						type="button"
-						class="btn rounded-b-none px-1 py-0"
-						aria-label="Augmenter la taille"
-						title="Augmenter la taille ({SIZE_STEP} px)"
-						disabled={text.size >= TEXT_LIMITS.size.max}
-						onpointerdown={keepFocus}
-						onclick={() => resize(SIZE_STEP)}
-					>
-						<Plus class="size-3" />
-					</button>
-					<button
-						type="button"
-						class="btn -mt-px rounded-t-none px-1 py-0"
-						aria-label="Réduire la taille"
-						title="Réduire la taille ({SIZE_STEP} px)"
-						disabled={text.size <= TEXT_LIMITS.size.min}
-						onpointerdown={keepFocus}
-						onclick={() => resize(-SIZE_STEP)}
-					>
-						<Minus class="size-3" />
-					</button>
-				</div>
+			<div class="w-16 shrink-0">
+				<NumberField
+					label="Taille du texte"
+					unit="px"
+					value={text.size}
+					min={TEXT_LIMITS.size.min}
+					max={TEXT_LIMITS.size.max}
+					step={SIZE_STEP}
+					shiftStep={SIZE_STEP * 5}
+					positive
+					oninput={(size) => editor.setText(index, { size })}
+					oncommit={() => editor.commit()}
+				/>
 			</div>
 		</div>
 

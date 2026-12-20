@@ -66,7 +66,7 @@ export interface SlotText {
 
 export const TEXT_LIMITS = {
 	content: 1000,
-	size: { min: 8, max: 240, step: 1 },
+	size: { min: 1, max: 240, step: 1 },
 	lineHeight: { min: 0.8, max: 3, step: 0.05 },
 	letterSpacing: { min: -10, max: 50, step: 0.5 },
 	padding: { min: 0, max: 200, step: 1 }

@@ -49,31 +49,26 @@
 {#snippet stepper(label: string, value: number, onchange: (value: number) => void)}
 	<div class="flex items-center justify-between gap-2 text-sm">
 		<span class="text-neutral-700">{label}</span>
-		<!-- The value, then + over - . -->
-		<div class="flex items-center gap-1.5">
+		<div class="flex items-center gap-1">
+			<button
+				type="button"
+				class="btn px-1.5 py-1"
+				aria-label="{label} : moins"
+				disabled={value <= 1}
+				onclick={() => onchange(value - 1)}
+			>
+				<Minus class="size-3.5" />
+			</button>
 			<span class="w-5 text-center tabular-nums">{value}</span>
-			<div class="flex flex-col">
-				<button
-					type="button"
-					class="btn rounded-b-none px-1 py-0"
-					aria-label="{label} : plus"
-					title="{label} : plus"
-					disabled={value >= MAX_GRID}
-					onclick={() => onchange(value + 1)}
-				>
-					<Plus class="size-3" />
-				</button>
-				<button
-					type="button"
-					class="btn -mt-px rounded-t-none px-1 py-0"
-					aria-label="{label} : moins"
-					title="{label} : moins"
-					disabled={value <= 1}
-					onclick={() => onchange(value - 1)}
-				>
-					<Minus class="size-3" />
-				</button>
-			</div>
+			<button
+				type="button"
+				class="btn px-1.5 py-1"
+				aria-label="{label} : plus"
+				disabled={value >= MAX_GRID}
+				onclick={() => onchange(value + 1)}
+			>
+				<Plus class="size-3.5" />
+			</button>
 		</div>
 	</div>
 {/snippet}
