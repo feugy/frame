@@ -20,6 +20,23 @@
 @import '@fontsource/space-mono/700.css';
 @import '@fontsource/space-mono/700-italic.css';
 
+/* A pointer cursor on what reacts to a click (Tailwind shows the default cursor on buttons). The
+   cursor utilities (grab, text, not-allowed) win over it. */
+@layer base {
+	button:not(:disabled),
+	[role='button']:not([aria-disabled='true']),
+	[role='option'],
+	[role='menuitem'],
+	[role='tab'],
+	select:not(:disabled),
+	summary,
+	input:is([type='range'], [type='color'], [type='checkbox'], [type='radio'], [type='file']):not(
+			:disabled
+		) {
+		cursor: pointer;
+	}
+}
+
 @layer components {
 	.btn {
 		@apply inline-flex items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-neutral-800 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40;

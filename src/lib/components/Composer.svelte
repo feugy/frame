@@ -482,6 +482,12 @@
 				aria-pressed={isSelected}
 				class={[
 					'pointer-events-auto absolute outline-offset-2 transition-[outline-color]',
+					// A click selects the slot; the selected photo moves with a drag.
+					gesture?.moved
+						? 'cursor-grabbing'
+						: isSelected && slot.imageId
+							? 'cursor-grab'
+							: 'cursor-pointer',
 					isSelected
 						? 'outline-3 outline-sky-500'
 						: 'outline-2 outline-transparent hover:outline-sky-300',
