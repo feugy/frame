@@ -1,3 +1,4 @@
+import { isTransparent } from './color'
 import { areaRects, canvasSize, gridTransform, innerRect, placement, type Rect } from './layout'
 import { BASE_SIZE, hasContent, type Project, type Slot, type SlotText } from './project'
 import { DECORATION_THICKNESS, layoutText, textFont, UNDERLINE_OFFSET } from './text'
@@ -24,11 +25,16 @@ const FADED = 0.3
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
-function roundedPath(ctx: Context, rect: Rect, radius: number) {
-	ctx.beginPath()
+/** Adds a rectangle with round corners to the current path. */
+function addRounded(ctx: Context, rect: Rect, radius: number) {
 	const r = Math.max(0, Math.min(radius, rect.w / 2, rect.h / 2))
 	if (r > 0) ctx.roundRect(rect.x, rect.y, rect.w, rect.h, r)
 	else ctx.rect(rect.x, rect.y, rect.w, rect.h)
+}
+
+function roundedPath(ctx: Context, rect: Rect, radius: number) {
+	ctx.beginPath()
+	addRounded(ctx, rect, radius)
 }
 
 function drawImage(
@@ -95,8 +101,15 @@ export function renderComposition(
 	ctx.save()
 	ctx.imageSmoothingEnabled = true
 	ctx.imageSmoothingQuality = 'high'
-	ctx.fillStyle = layout.background
-	ctx.fillRect(0, 0, width, height)
+	// The previous render goes: a transparent background leaves the pixels transparent (WebP, PNG).
+	ctx.save()
+	ctx.setTransform(1, 0, 0, 1, 0, 0)
+	ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+	ctx.restore()
+	if (!isTransparent(layout.background)) {
+		ctx.fillStyle = layout.background
+		ctx.fillRect(0, 0, width, height)
+	}
 
 	// Global transform: the grid turns and scales around its center. The image edges cut it.
 	ctx.translate(grid.centerX, grid.centerY)
@@ -133,9 +146,14 @@ export function renderComposition(
 
 		ctx.save()
 		ctx.globalAlpha = alpha
-		roundedPath(ctx, rect, radius)
-		ctx.fillStyle = layout.borderColor
-		ctx.fill()
+		// The border color fills the border only: the ring between the area and its frame.
+		if (border > 0 && !isTransparent(layout.borderColor)) {
+			ctx.beginPath()
+			addRounded(ctx, rect, radius)
+			addRounded(ctx, frame, radius - border)
+			ctx.fillStyle = layout.borderColor
+			ctx.fill('evenodd')
+		}
 		roundedPath(ctx, frame, radius - border)
 		ctx.clip()
 		if (slot.fill) {
@@ -175,11 +193,15 @@ export function renderComposition(
 	ctx.restore()
 }
 
-/** Renders the composition into a new canvas of the given width. */
+/**
+ * Renders the composition into a new canvas of the given width. With a background color, the
+ * transparent parts show it (for JPEG, which has no transparency).
+ */
 export function renderToCanvas(
 	project: Project,
 	images: ReadonlyMap<string, Drawable>,
-	width: number
+	width: number,
+	background?: string
 ): HTMLCanvasElement {
 	const size = canvasSize(project.layout, width)
 	const canvas = document.createElement('canvas')
@@ -188,6 +210,12 @@ export function renderToCanvas(
 	const ctx = canvas.getContext('2d')
 	if (!ctx) throw new Error('Canvas is not available')
 	renderComposition(ctx, project, images, { width })
+	if (background) {
+		// Under the composition: it shows through the transparent parts only.
+		ctx.globalCompositeOperation = 'destination-over'
+		ctx.fillStyle = background
+		ctx.fillRect(0, 0, size.width, size.height)
+	}
 	return canvas
 }
 

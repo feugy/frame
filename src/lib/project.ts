@@ -1,5 +1,7 @@
 /** Composition model shared by the client and the server. */
 
+import { COLOR, isTransparent } from './color'
+
 /** All lengths are in pixels for a 1080 px wide composition. */
 export const BASE_SIZE = 1080
 export const MAX_IMAGES = 48
@@ -329,7 +331,6 @@ export function createProject(id: string, name = 'Sans titre'): Project {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const COLOR = /^#[0-9a-f]{6}$/i
 
 export const isId = (value: unknown): value is string =>
 	typeof value === 'string' && UUID.test(value)
@@ -380,7 +381,7 @@ function sanitizeText(value: unknown): SlotText | null {
 		underline: raw.underline === true,
 		strike: raw.strike === true,
 		uppercase: raw.uppercase === true,
-		color: typeof raw.color === 'string' && COLOR.test(raw.color) ? raw.color : base.color,
+		color: color(raw.color, base.color),
 		align: pick(raw.align, ['left', 'center', 'right'] as const, base.align),
 		anchor: pick(raw.anchor, ['left', 'center', 'right'] as const, base.anchor),
 		valign: pick(raw.valign, ['top', 'middle', 'bottom'] as const, base.valign),
@@ -507,7 +508,10 @@ export function sanitizeProject(value: unknown, id: string): Project {
 		const imageId = isId(slot.imageId) && seen.has(slot.imageId) ? slot.imageId : null
 		const result: Slot = { imageId, crop: imageId ? sanitizeCrop(slot.crop) : defaultCrop() }
 		// Optional parts: only when they are set, so that the old files stay the same.
-		if (typeof slot.fill === 'string' && COLOR.test(slot.fill)) result.fill = slot.fill
+		// A transparent color is no color.
+		if (typeof slot.fill === 'string' && COLOR.test(slot.fill) && !isTransparent(slot.fill)) {
+			result.fill = slot.fill.toLowerCase()
+		}
 		const text = sanitizeText(slot.text)
 		if (text) result.text = text
 		return result

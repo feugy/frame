@@ -148,6 +148,17 @@ describe('slot color and text', () => {
 		expect(withSlot({ text: { content: 'Titre' } }).text?.bold).toBe(false)
 	})
 
+	it('keeps the colors with an alpha channel, and drops a transparent area color', () => {
+		const slot = withSlot({ fill: '#FF880080', text: { content: 'Titre', color: '#11223344' } })
+		expect(slot.fill).toBe('#ff880080')
+		expect(slot.text?.color).toBe('#11223344')
+		expect(withSlot({ fill: '#ff880000' })).not.toHaveProperty('fill')
+		const project = createProject(ID)
+		project.layout = { ...project.layout, background: '#ffffff00', borderColor: '#00000080' }
+		const layout = sanitizeProject(JSON.parse(JSON.stringify(project)), ID).layout
+		expect([layout.background, layout.borderColor]).toEqual(['#ffffff00', '#00000080'])
+	})
+
 	it('keeps the old slot format when there is no color and no text', () => {
 		expect(withSlot({})).toEqual({ imageId: null, crop: defaultCrop() })
 		expect(hasContent(withSlot({}))).toBe(false)

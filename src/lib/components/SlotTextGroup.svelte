@@ -18,6 +18,7 @@
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import { type SlotText, TEXT_LIMITS } from '#lib/project.ts'
+	import ColorField from './ColorField.svelte'
 	import FontPicker from './FontPicker.svelte'
 	import GroupTitle from './GroupTitle.svelte'
 	import NumberField from './NumberField.svelte'
@@ -250,17 +251,14 @@
 					<CaseUpper class="size-4" />
 				</button>
 			</div>
-			<label class="ml-auto flex items-center gap-2 text-sm text-neutral-700">
-				Couleur
-				<input
-					type="color"
-					aria-label="Couleur du texte"
-					class="size-8 shrink-0 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+			<div class="ml-auto">
+				<ColorField
 					value={text.color}
-					oninput={(event) => editor.setText(index, { color: event.currentTarget.value })}
-					onchange={() => editor.commit()}
+					label="Couleur du texte"
+					oninput={(color) => editor.setText(index, { color })}
+					oncommit={() => editor.commit()}
 				/>
-			</label>
+			</div>
 		</div>
 
 		{@render sliders(textSliders, text)}

@@ -450,7 +450,11 @@
 	ondblclick={onwrapperdblclick}
 	role="presentation"
 >
-	<canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
+	<!-- A checkerboard under the canvas: it shows through the transparent parts. -->
+	<canvas
+		bind:this={canvas}
+		class="absolute inset-0 h-full w-full bg-[repeating-conic-gradient(#e5e5e5_0_25%,#ffffff_0_50%)] bg-size-[16px_16px]"
+	></canvas>
 
 	<div class="pointer-events-none absolute inset-0" style:transform={gridTransform}>
 		{#if editor.selected === null}

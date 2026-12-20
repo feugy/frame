@@ -12,6 +12,8 @@
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import { minZoom } from '#lib/layout.ts'
 	import { ZOOM_MAX } from '#lib/project.ts'
+	import { isTransparent } from '#lib/color.ts'
+	import ColorField from './ColorField.svelte'
 	import GroupTitle from './GroupTitle.svelte'
 	import NumberField from './NumberField.svelte'
 	import TransformGroup from './TransformGroup.svelte'
@@ -42,35 +44,18 @@
 {#snippet fillRow(index: number, fill: string | null | undefined)}
 	<!-- The color of the area: under the image and under the text. -->
 	<div class="flex items-center gap-2">
-		<PaintBucket class="size-4 shrink-0 text-neutral-400" />
 		<span
-			class="min-w-0 flex-1 text-sm text-neutral-700"
-			title="Couleur de la case : elle se voit là où la photo ne couvre pas la case, et sous le texte. Sans couleur, la couleur de bordure se voit."
+			class="flex shrink-0 text-neutral-400"
+			title="Fond de la case : il se voit là où la photo ne couvre pas la case, et sous le texte. À 0 %, la case est transparente : le fond de la page se voit."
 		>
-			Fond
+			<PaintBucket class="size-4" />
 		</span>
-		{#if fill}
-			<button
-				type="button"
-				class="flex size-6 items-center justify-center rounded-full text-neutral-400 hover:bg-red-50 hover:text-red-700"
-				aria-label="Supprimer la couleur de fond"
-				title="Supprimer la couleur de fond"
-				onclick={() => {
-					editor.setFill(index, null)
-					editor.commit()
-				}}
-			>
-				<Trash2 class="size-4" />
-			</button>
-		{/if}
-		<input
-			type="color"
-			aria-label="Couleur de fond de la case"
-			title="Couleur de fond de la case"
-			class="size-6 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
-			value={fill ?? doc.layout.borderColor}
-			oninput={(event) => editor.setFill(index, event.currentTarget.value)}
-			onchange={() => editor.commit()}
+		<!-- Without color, the area is transparent (0 %): the page background shows. -->
+		<ColorField
+			value={fill ?? '#ffffff00'}
+			label="Couleur de fond de la case"
+			oninput={(color) => editor.setFill(index, isTransparent(color) ? null : color)}
+			oncommit={() => editor.commit()}
 		/>
 	</div>
 {/snippet}

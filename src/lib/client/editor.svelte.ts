@@ -624,7 +624,8 @@ export class Editor {
 	private async savePreview() {
 		const project = $state.snapshot(this.doc) as Project
 		await loadFonts(project)
-		const canvas = renderToCanvas(project, this.images, PREVIEW_SIZE)
+		// JPEG: the transparent parts become white.
+		const canvas = renderToCanvas(project, this.images, PREVIEW_SIZE, '#ffffff')
 		const blob = await canvasToBlob(canvas, 'image/jpeg', 0.85)
 		await fetch(`/api/projects/${this.doc.id}/preview`, {
 			method: 'PUT',
@@ -643,8 +644,14 @@ export class Editor {
 	async export(width: number, format: ExportFormat) {
 		const project = $state.snapshot(this.doc) as Project
 		await loadFonts(project)
-		const canvas = renderToCanvas(project, this.images, width)
 		const { type, extension, quality } = EXPORT_FORMATS[format]
+		// JPEG has no transparency: the transparent parts become white (else black).
+		const canvas = renderToCanvas(
+			project,
+			this.images,
+			width,
+			format === 'jpeg' ? '#ffffff' : undefined
+		)
 		const blob = await canvasToBlob(canvas, type, quality)
 		// Browsers that cannot encode a format return a PNG instead.
 		if (blob.type !== type) {

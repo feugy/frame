@@ -16,6 +16,7 @@
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import { FORMATS, type Format, LAYOUT_LIMITS, MAX_GRID, type StyleKey } from '#lib/project.ts'
+	import ColorField from './ColorField.svelte'
 	import GroupTitle from './GroupTitle.svelte'
 	import NumberField from './NumberField.svelte'
 	import TransformGroup from './TransformGroup.svelte'
@@ -37,8 +38,8 @@
 	]
 
 	const colors = [
-		{ key: 'background', label: 'Fond' },
-		{ key: 'borderColor', label: 'Bordure' }
+		{ key: 'background', label: 'Fond', name: 'Couleur du fond de la page' },
+		{ key: 'borderColor', label: 'Bordure', name: 'Couleur de la bordure des cases' }
 	] as const
 
 	const formats: { key: Format; icon: typeof Square }[] = [
@@ -233,18 +234,17 @@
 
 	<section class="flex flex-col gap-3">
 		<GroupTitle icon={PaintBucket} title="Couleur" />
-		<div class="flex gap-4">
-			{#each colors as { key, label } (key)}
-				<label class="flex items-center gap-2 text-sm text-neutral-700">
-					<input
-						type="color"
+		<div class="flex flex-col gap-2">
+			{#each colors as { key, label, name } (key)}
+				<div class="flex items-center gap-2 text-sm text-neutral-700">
+					<span class="min-w-0 flex-1">{label}</span>
+					<ColorField
 						value={layout[key]}
-						class="size-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
-						oninput={(event) => editor.setLayout(key, event.currentTarget.value)}
-						onchange={() => editor.commit()}
+						label={name}
+						oninput={(value) => editor.setLayout(key, value)}
+						oncommit={() => editor.commit()}
 					/>
-					{label}
-				</label>
+				</div>
 			{/each}
 		</div>
 	</section>
