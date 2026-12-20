@@ -373,7 +373,6 @@ export class Editor {
 
 	/** Replaces the layout of a saved template with the current layout. */
 	async overwriteTemplate(template: Template) {
-		if (template.builtin) return
 		try {
 			const saved = await this.sendTemplate(`/api/templates/${template.id}`, 'PUT', template.name)
 			this.templates = this.templates.map((item) => (item.id === saved.id ? saved : item))
@@ -386,7 +385,6 @@ export class Editor {
 	}
 
 	async deleteTemplate(template: Template) {
-		if (template.builtin) return
 		const response = await fetch(`/api/templates/${template.id}`, { method: 'DELETE' })
 		if (!response.ok) return this.notify('error', `Suppression impossible (${response.status})`)
 		this.templates = this.templates.filter((item) => item.id !== template.id)

@@ -10,10 +10,7 @@
 	const current = $derived(editor.template)
 
 	function saveAs() {
-		const name = prompt(
-			'Nom du nouveau modèle :',
-			current && !current.builtin ? `${current.name} (copie)` : ''
-		)
+		const name = prompt('Nom du nouveau modèle :', current ? `${current.name} (copie)` : '')
 		if (name?.trim()) editor.saveTemplate(name.trim())
 	}
 
@@ -50,20 +47,25 @@
 			<button
 				type="button"
 				class="btn text-xs"
-				title={current && !current.builtin
+				title={current
 					? `Enregistrer la mise en page dans « ${current.name} »`
-					: 'Les modèles intégrés ne changent pas'}
-				disabled={!current || current.builtin || !editor.layoutChanged}
+					: "Le projet n'est pas rattaché à un modèle"}
+				disabled={!current || !editor.layoutChanged}
 				onclick={() => current && overwrite(current)}
 			>
 				<Save class="size-4" />
 				<span class="truncate">
-					Écraser {current && !current.builtin ? `« ${current.name} »` : ''}
+					Écraser {current ? `« ${current.name} »` : ''}
 				</span>
 			</button>
 		</div>
 	</div>
 
+	{#if editor.templates.length === 0}
+		<p class="text-xs text-neutral-500">
+			Aucun modèle. « Nouveau modèle » enregistre la mise en page actuelle comme modèle.
+		</p>
+	{/if}
 	<ul class="grid grid-cols-2 gap-2">
 		{#each editor.templates as template (template.id)}
 			{@const active = template.id === editor.doc.templateId}
@@ -90,17 +92,15 @@
 						{/if}
 					</span>
 				</button>
-				{#if !template.builtin}
-					<button
-						type="button"
-						aria-label="Supprimer le modèle {template.name}"
-						title="Supprimer le modèle"
-						class="absolute -top-1.5 -right-1.5 hidden size-5 items-center justify-center rounded-full bg-neutral-800 text-white group-hover:flex focus:flex"
-						onclick={() => remove(template)}
-					>
-						<X class="size-3.5" strokeWidth={2.5} />
-					</button>
-				{/if}
+				<button
+					type="button"
+					aria-label="Supprimer le modèle {template.name}"
+					title="Supprimer le modèle"
+					class="absolute -top-1.5 -right-1.5 hidden size-5 items-center justify-center rounded-full bg-neutral-800 text-white group-hover:flex focus:flex"
+					onclick={() => remove(template)}
+				>
+					<X class="size-3.5" strokeWidth={2.5} />
+				</button>
 			</li>
 		{/each}
 	</ul>

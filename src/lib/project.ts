@@ -104,8 +104,6 @@ export interface Template {
 	name: string
 	updatedAt: string
 	layout: Layout
-	/** Built-in templates are part of the code. They cannot change. */
-	builtin?: boolean
 }
 
 export const LAYOUT_LIMITS = {
@@ -173,30 +171,14 @@ const baseLayout = (): Omit<Layout, 'format' | 'columns' | 'rows' | 'areas'> => 
 	y: 0
 })
 
-export const BUILTIN_TEMPLATES: readonly Template[] = [
-	{
-		id: 'classic',
-		name: 'Classique 3 × 3',
-		updatedAt: '2026-12-20T00:00:00.000Z',
-		builtin: true,
-		layout: { ...baseLayout(), format: 'square', columns: 3, rows: 3, areas: areasWithBig(3, 3) }
-	},
-	{
-		id: 'portrait',
-		name: 'Portrait 3 × 4',
-		updatedAt: '2026-12-20T00:00:00.000Z',
-		builtin: true,
-		layout: {
-			...baseLayout(),
-			format: 'portrait',
-			columns: 3,
-			rows: 4,
-			areas: areasWithBig(3, 4)
-		}
-	}
-]
-
-export const defaultLayout = (): Layout => structuredClone(BUILTIN_TEMPLATES[0].layout)
+/** Layout of a new project: a 3 x 3 grid with one large area. */
+export const defaultLayout = (): Layout => ({
+	...baseLayout(),
+	format: 'square',
+	columns: 3,
+	rows: 3,
+	areas: areasWithBig(3, 3)
+})
 
 export function createProject(id: string, name = 'Sans titre'): Project {
 	const now = new Date().toISOString()
@@ -208,7 +190,7 @@ export function createProject(id: string, name = 'Sans titre'): Project {
 		createdAt: now,
 		updatedAt: now,
 		layout,
-		templateId: BUILTIN_TEMPLATES[0].id,
+		templateId: null,
 		slots: layout.areas.map(emptySlot),
 		images: []
 	}
@@ -219,9 +201,6 @@ const COLOR = /^#[0-9a-f]{6}$/i
 
 export const isId = (value: unknown): value is string =>
 	typeof value === 'string' && UUID.test(value)
-
-export const isTemplateId = (value: unknown): value is string =>
-	isId(value) || BUILTIN_TEMPLATES.some((template) => template.id === value)
 
 export const imageKey = (projectId: string, imageId: string) =>
 	`projects/${projectId}/images/${imageId}.jpg`
@@ -378,7 +357,7 @@ export function sanitizeProject(value: unknown, id: string): Project {
 		createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : base.createdAt,
 		updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : base.updatedAt,
 		layout,
-		templateId: legacy ? null : isTemplateId(raw.templateId) ? raw.templateId : null,
+		templateId: legacy ? null : isId(raw.templateId) ? raw.templateId : null,
 		slots,
 		images
 	}
