@@ -5,7 +5,7 @@ Frame is a web app to make image compositions (grids) for Instagram.
 - Format 1:1 (1080 × 1080) or 4:5 (1080 × 1350).
 - Two separate modes:
   - "Image" mode (`#image`): add, place, swap and crop the images. The grid does not change. The left panel shows the image list.
-  - "Mise en page" mode (`#mise-en-page`): change the grid. The images stay visible. The left panel shows the template library; the export panel is hidden.
+  - "Mise en page" mode (`#mise-en-page`): change the grid. The images stay visible. The left panel shows the template library.
   - The URL anchor keeps the mode: it stays after a reload, and the browser back button goes to the previous mode.
 - Grid of 1 to 6 columns and 1 to 6 rows. One image for each area. In "Mise en page" mode, click an area: the arrows on its 4 sides grow or shrink it by one cell in that direction. An area that it cuts keeps the rest of its cells; the freed cells become new empty areas. Each image stays with its area.
 - Inner margin (gap), outer margin, image border, corner radius, background color and border color. Each slider has an editable value with its unit (px, %, °).
@@ -17,7 +17,7 @@ Frame is a web app to make image compositions (grids) for Instagram.
 - Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by any angle (slider, field, two fingers, Option + arrows), horizontal and vertical mirror, "Couvrir" (fill the area), "Ajuster" (show the whole image), "Centrer".
 - Undo and redo.
 - Save a project and open it again later. Projects of version 1 (fixed 3 × 3 grid) open as a 3 × 3 layout.
-- Export as JPEG, PNG or WebP, 1080, 1440 or 2160 px wide. The export panel stays visible under the settings.
+- Export as WebP (default), JPEG or PNG, 1080, 1440 or 2160 px wide: the "Exporter" button of the header opens the export settings, in both modes.
 
 ## Editor shortcuts
 

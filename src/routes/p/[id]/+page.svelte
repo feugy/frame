@@ -3,7 +3,7 @@
 	import { page } from '$app/state'
 	import { CircleAlert, CircleCheck, LoaderCircle, Redo2, Save, Undo2 } from '@lucide/svelte'
 	import Composer from '#lib/components/Composer.svelte'
-	import ExportPanel from '#lib/components/ExportPanel.svelte'
+	import ExportMenu from '#lib/components/ExportMenu.svelte'
 	import Inspector from '#lib/components/Inspector.svelte'
 	import Library from '#lib/components/Library.svelte'
 	import ModeTabs from '#lib/components/ModeTabs.svelte'
@@ -228,7 +228,8 @@
 			</button>
 			<button
 				type="button"
-				class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-neutral-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-neutral-700 disabled:opacity-50"
+				class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-neutral-900 px-2.5 py-1.5 text-sm font-semibold text-white hover:bg-neutral-700 disabled:opacity-50 sm:px-4"
+				aria-label="Enregistrer"
 				title={editor.saving
 					? 'Enregistrement…'
 					: editor.uploading
@@ -243,8 +244,10 @@
 				{:else}
 					<Save class="size-4" />
 				{/if}
-				Enregistrer
+				<!-- Small screens: the icon only. -->
+				<span class="hidden sm:inline">Enregistrer</span>
 			</button>
+			<ExportMenu {editor} />
 		</div>
 	</header>
 
@@ -264,7 +267,7 @@
 				<Composer {editor} {drag} onpick={pick} />
 			</div>
 		</div>
-		<!-- Right: the settings, and the export in image mode. -->
+		<!-- Right: the settings of the current mode. -->
 		<aside
 			class="order-3 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:w-88"
 		>
@@ -273,11 +276,6 @@
 			>
 				<Inspector {editor} />
 			</div>
-			{#if editor.mode === 'image'}
-				<div class="shrink-0 rounded-xl border border-neutral-200 bg-white p-4">
-					<ExportPanel {editor} />
-				</div>
-			{/if}
 		</aside>
 	</main>
 </div>

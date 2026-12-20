@@ -50,18 +50,19 @@
 	}
 
 	// An open menu closes on a click out of it, on Escape, and on a scroll (it does not follow it).
+	// Capture phase: the composer stops the pointer events of its images.
 	$effect(() => {
 		if (!open) return
 		const outside = (event: PointerEvent) => {
 			if (!root?.contains(event.target as Node)) close()
 		}
 		const escape = (event: KeyboardEvent) => event.key === 'Escape' && close()
-		window.addEventListener('pointerdown', outside)
+		window.addEventListener('pointerdown', outside, true)
 		window.addEventListener('keydown', escape)
 		window.addEventListener('scroll', close, { capture: true, passive: true })
 		window.addEventListener('resize', close)
 		return () => {
-			window.removeEventListener('pointerdown', outside)
+			window.removeEventListener('pointerdown', outside, true)
 			window.removeEventListener('keydown', escape)
 			window.removeEventListener('scroll', close, { capture: true })
 			window.removeEventListener('resize', close)
