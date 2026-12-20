@@ -35,12 +35,16 @@ async function writeTemplate(template: Template) {
 	await storage().write(templateKey(template.id), bytes, 'application/json')
 }
 
+async function templateIds() {
+	return (await storage().list('templates/'))
+		.map((entry) => /^templates\/([^/]+)\.json$/.exec(entry.key)?.[1])
+		.filter((id): id is string => isId(id))
+}
+
 /** The saved templates, by name. */
 export async function listTemplates(): Promise<Template[]> {
 	await seedTemplates()
-	const ids = (await storage().list('templates/'))
-		.map((entry) => /^templates\/([^/]+)\.json$/.exec(entry.key)?.[1])
-		.filter((id): id is string => isId(id))
+	const ids = await templateIds()
 	const saved = await Promise.all(ids.map((id) => readTemplate(id).catch(() => null)))
 	return saved
 		.filter((template): template is Template => !!template)
@@ -63,5 +67,10 @@ export async function updateTemplate(id: string, data: unknown): Promise<Templat
 
 export async function deleteTemplate(id: string) {
 	if (!isId(id)) error(404, 'Modèle introuvable')
+	const ids = await templateIds()
+	// There is always one layout at least: a new one is a copy of another one.
+	if (ids.includes(id) && ids.length <= 1) {
+		error(409, 'La dernière mise en page ne peut pas être supprimée')
+	}
 	await storage().delete([templateKey(id)])
 }

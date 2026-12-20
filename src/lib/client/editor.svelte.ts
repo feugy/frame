@@ -405,18 +405,6 @@ export class Editor {
 		)
 	}
 
-	/** Saves the current layout as a new template. Returns it, or null on failure. */
-	async saveTemplate(name: string): Promise<Template | null> {
-		try {
-			const template = await this.sendTemplate('/api/templates', 'POST', name, this.doc.layout)
-			this.putTemplate(template)
-			return template
-		} catch (cause) {
-			this.notify('error', (cause as Error).message)
-			return null
-		}
-	}
-
 	async renameTemplate(template: Template, name: string) {
 		try {
 			const url = `/api/templates/${template.id}`
@@ -448,19 +436,29 @@ export class Editor {
 		}
 	}
 
-	async duplicateTemplate(template: Template) {
+	/** Copies a template: the only way to make a new one. Returns the copy, or null on failure. */
+	async duplicateTemplate(template: Template): Promise<Template | null> {
 		try {
 			const name = `${template.name} (copie)`
-			this.putTemplate(await this.sendTemplate('/api/templates', 'POST', name, template.layout))
+			const copy = await this.sendTemplate('/api/templates', 'POST', name, template.layout)
+			this.putTemplate(copy)
+			return copy
 		} catch (cause) {
 			this.notify('error', (cause as Error).message)
+			return null
 		}
 	}
 
 	/** Deletes a template. The message can undo it (the template comes back as a new copy). */
 	async deleteTemplate(template: Template) {
+		if (this.templates.length <= 1) {
+			return this.notify('error', 'La dernière mise en page ne peut pas être supprimée.')
+		}
 		const response = await fetch(`/api/templates/${template.id}`, { method: 'DELETE' })
-		if (!response.ok) return this.notify('error', `Suppression impossible (${response.status})`)
+		if (!response.ok) {
+			const { message } = await response.json().catch(() => ({ message: null }))
+			return this.notify('error', message ?? `Suppression impossible (${response.status})`)
+		}
 		this.templates = this.templates.filter((item) => item.id !== template.id)
 		const layout = $state.snapshot(template.layout) as Layout
 		this.notify('info', `Modèle « ${template.name} » supprimé.`, {

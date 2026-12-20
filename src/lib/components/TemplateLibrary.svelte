@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BookmarkPlus, Copy, LayoutTemplate, Pencil, Save, Trash2 } from '@lucide/svelte'
+	import { Copy, LayoutTemplate, Pencil, Save, Trash2 } from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import type { Template } from '#lib/project.ts'
 	import CardMenu, { MENU_ITEM, MENU_ITEM_DANGER } from './CardMenu.svelte'
@@ -12,18 +12,10 @@
 	let renaming = $state<string | null>(null)
 	let draft = $state('')
 
-	/** A free default name: "Modèle 1", "Modèle 2"… */
-	function defaultName() {
-		const names = new Set(editor.templates.map((template) => template.name))
-		let index = editor.templates.length + 1
-		while (names.has(`Modèle ${index}`)) index += 1
-		return `Modèle ${index}`
-	}
-
-	/** Saves the current layout as a new template, then lets the user name it. */
-	async function create() {
-		const template = await editor.saveTemplate(defaultName())
-		if (template) startRename(template)
+	/** Copies a template (the only way to make a new one), then lets the user name the copy. */
+	async function duplicate(template: Template) {
+		const copy = await editor.duplicateTemplate(template)
+		if (copy) startRename(copy)
 	}
 
 	function startRename(template: Template) {
@@ -55,24 +47,12 @@
 			Mises en page
 			<span class="font-normal text-neutral-500">{editor.templates.length}</span>
 		</h2>
-		<button
-			type="button"
-			class="flex size-7 shrink-0 items-center justify-center rounded-full text-neutral-500 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-40 disabled:hover:bg-transparent"
-			aria-label="Enregistrer la mise en page actuelle"
-			title="Enregistrer la mise en page actuelle"
-			onclick={create}
-		>
-			<BookmarkPlus class="size-4" />
-		</button>
 	</div>
 
 	<!-- The list scrolls: the panel takes half of the column at most. -->
 	<div class="-m-1 min-h-0 overflow-y-auto p-1">
 		{#if editor.templates.length === 0}
-			<p class="text-xs text-neutral-500">
-				Aucune mise en page enregistrée. L'icône en haut à droite enregistre la mise en page
-				actuelle.
-			</p>
+			<p class="text-xs text-neutral-500">Aucune mise en page.</p>
 		{/if}
 		<ul class="grid grid-cols-2 gap-2">
 			{#each editor.templates as template, index (template.id)}
@@ -161,7 +141,7 @@
 										class={MENU_ITEM}
 										onclick={() => {
 											close()
-											editor.duplicateTemplate(template)
+											duplicate(template)
 										}}
 									>
 										<Copy class="size-3.5 shrink-0" /> Dupliquer
@@ -170,6 +150,10 @@
 										type="button"
 										role="menuitem"
 										class={MENU_ITEM_DANGER}
+										disabled={editor.templates.length <= 1}
+										title={editor.templates.length <= 1
+											? 'La dernière mise en page ne peut pas être supprimée'
+											: undefined}
 										onclick={() => {
 											close()
 											editor.deleteTemplate(template)
