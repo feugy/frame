@@ -126,6 +126,8 @@
 				moved: true,
 				toggle: false
 			}
+			// Two fingers: the crop changes now, so show the hidden part.
+			ghostSlot = index
 		} else {
 			gesture = {
 				slot: index,
@@ -134,17 +136,21 @@
 				toggle: wasSelected
 			}
 		}
-		ghostSlot = index
 	}
 
 	function onpointermove(event: PointerEvent) {
 		if (!gesture || !pointers.has(event.pointerId)) return
-		const previous = pointers.get(event.pointerId)!
+		let previous = pointers.get(event.pointerId)!
 		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-		if (
-			Math.hypot(event.clientX - gesture.start.x, event.clientY - gesture.start.y) > CLICK_DISTANCE
-		)
+		if (!gesture.moved) {
+			// Below a few pixels, the gesture is still a click: nothing moves.
+			const distance = Math.hypot(event.clientX - gesture.start.x, event.clientY - gesture.start.y)
+			if (distance <= CLICK_DISTANCE) return
+			// The click becomes a drag: show the hidden part of the image, and move from the start.
 			gesture.moved = true
+			ghostSlot = gesture.slot
+			previous = gesture.start
+		}
 		const index = gesture.slot
 		if (gesture.pinch && pointers.size >= 2) {
 			const [a, b] = [...pointers.values()]
