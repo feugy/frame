@@ -8,6 +8,17 @@
 @import '@fontsource-variable/playfair-display/wght-italic.css';
 @import '@fontsource-variable/caveat/wght.css';
 @import '@fontsource-variable/oswald/wght.css';
+@import '@fontsource-variable/montserrat/wght.css';
+@import '@fontsource-variable/montserrat/wght-italic.css';
+@import '@fontsource-variable/cormorant-garamond/wght.css';
+@import '@fontsource-variable/cormorant-garamond/wght-italic.css';
+@import '@fontsource-variable/dancing-script/wght.css';
+@import '@fontsource/bebas-neue/400.css';
+@import '@fontsource/pacifico/400.css';
+@import '@fontsource/space-mono/400.css';
+@import '@fontsource/space-mono/400-italic.css';
+@import '@fontsource/space-mono/700.css';
+@import '@fontsource/space-mono/700-italic.css';
 
 @layer components {
 	.btn {

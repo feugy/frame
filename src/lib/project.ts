@@ -34,11 +34,21 @@ export interface Crop {
 }
 
 /** Fonts of the area texts. The CSS loads them (see src/routes/layout.css). */
+/**
+ * Self-hosted fonts (src/routes/layout.css), in the order of the list: sans-serif, condensed,
+ * serif, script, monospace. The keys are saved in the projects: do not change them.
+ */
 export const FONTS = {
-	sans: { label: 'Sans-serif', family: '"Inter Variable", system-ui, sans-serif' },
-	serif: { label: 'Serif', family: '"Playfair Display Variable", Georgia, serif' },
-	script: { label: 'Manuscrite', family: '"Caveat Variable", cursive' },
-	condensed: { label: 'Condensée', family: '"Oswald Variable", "Arial Narrow", sans-serif' }
+	sans: { label: 'Inter', family: '"Inter Variable", system-ui, sans-serif' },
+	geometric: { label: 'Montserrat', family: '"Montserrat Variable", system-ui, sans-serif' },
+	condensed: { label: 'Oswald', family: '"Oswald Variable", "Arial Narrow", sans-serif' },
+	display: { label: 'Bebas Neue', family: '"Bebas Neue", "Arial Narrow", sans-serif' },
+	serif: { label: 'Playfair Display', family: '"Playfair Display Variable", Georgia, serif' },
+	elegant: { label: 'Cormorant Garamond', family: '"Cormorant Garamond Variable", Georgia, serif' },
+	script: { label: 'Caveat', family: '"Caveat Variable", cursive' },
+	calligraphy: { label: 'Dancing Script', family: '"Dancing Script Variable", cursive' },
+	retro: { label: 'Pacifico', family: '"Pacifico", cursive' },
+	mono: { label: 'Space Mono', family: '"Space Mono", ui-monospace, monospace' }
 } as const
 
 export type FontKey = keyof typeof FONTS
