@@ -407,6 +407,7 @@
 </script>
 
 <div
+	data-composer
 	class={[
 		'relative w-full touch-none overflow-hidden rounded-sm shadow-lg shadow-black/10 select-none',
 		layoutMode && (gridGesture?.moved ? 'cursor-grabbing' : 'cursor-grab')

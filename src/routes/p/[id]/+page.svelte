@@ -253,7 +253,16 @@
 		</div>
 	</header>
 
-	<main class="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:items-start">
+	<!-- A click out of the composer and of the side panels clears the selection. -->
+	<main
+		class="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:items-start"
+		onpointerdown={(event) => {
+			if (event.button !== 0 || (event.target as HTMLElement).closest('[data-composer], aside'))
+				return
+			editor.selected = null
+			editor.selectedArea = null
+		}}
+	>
 		<!-- Left: the library of the current mode (images or templates). -->
 		<aside
 			class="order-2 w-full shrink-0 lg:sticky lg:top-16 lg:order-1 lg:max-h-[calc(100dvh-5rem)] lg:w-72 lg:overflow-y-auto"
