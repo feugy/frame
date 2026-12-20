@@ -245,9 +245,11 @@
 			<div class="w-full min-w-72" style:max-width={maxWidth}>
 				<Composer {editor} {drag} onpick={pick} />
 			</div>
-			<div class="w-full min-w-72" style:max-width={maxWidth}>
-				<Library {editor} {drag} onadd={() => pick(null)} />
-			</div>
+			{#if editor.mode === 'image'}
+				<div class="w-full min-w-72" style:max-width={maxWidth}>
+					<Library {editor} {drag} onadd={() => pick(null)} />
+				</div>
+			{/if}
 		</div>
 		<aside
 			class="flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:w-88"
@@ -257,9 +259,11 @@
 			>
 				<Inspector {editor} />
 			</div>
-			<div class="shrink-0 rounded-xl border border-neutral-200 bg-white p-4">
-				<ExportPanel {editor} />
-			</div>
+			{#if editor.mode === 'image'}
+				<div class="shrink-0 rounded-xl border border-neutral-200 bg-white p-4">
+					<ExportPanel {editor} />
+				</div>
+			{/if}
 		</aside>
 	</main>
 </div>

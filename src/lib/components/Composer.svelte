@@ -22,6 +22,9 @@
 	/** Space bar held: drag moves the whole grid. */
 	let spaceDown = $state(false)
 
+	/** Plain fill of the areas in layout mode. */
+	const SOLID = '#cbd5e1'
+
 	const doc = $derived(editor.doc)
 	const layoutMode = $derived(editor.mode === 'layout')
 	const layout = $derived(doc.layout)
@@ -51,6 +54,8 @@
 		const ghost = ghostSlot
 		// Image mode: the selected image stands out, the others fade.
 		const focus = editor.mode === 'image' ? editor.selected : null
+		// Layout mode: plain areas instead of the images.
+		const solid = editor.mode === 'layout' ? SOLID : null
 		if (!canvas || !width) return
 		const pixels = Math.round(width * (window.devicePixelRatio || 1))
 		const target = canvasSize(project.layout, pixels)
@@ -66,7 +71,8 @@
 					width: target.width,
 					placeholders: true,
 					ghostSlot: ghost,
-					focusSlot: focus
+					focusSlot: focus,
+					solid
 				})
 		})
 		return () => cancelAnimationFrame(frame)

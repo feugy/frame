@@ -5,7 +5,7 @@ Frame is a web app to make image compositions (grids) for Instagram.
 - Format 1:1 (1080 × 1080) or 4:5 (1080 × 1350).
 - Two separate modes:
   - "Image" mode: add, place, swap and crop the images. The grid does not change.
-  - "Mise en page" mode: change the grid. The images do not change (the image list is locked).
+  - "Mise en page" mode: change the grid. The areas show a plain color instead of the images; the image list and the export panel are hidden.
 - Grid of 1 to 6 columns and 1 to 6 rows. One image for each area. In "Mise en page" mode, drag across the cells to merge them into one area.
 - Inner margin (gap), outer margin, image border, corner radius, background color and border color. Each slider has an editable value with its unit (px, %, °).
 - Global rotation, zoom and position of the grid. The image edges cut the grid.

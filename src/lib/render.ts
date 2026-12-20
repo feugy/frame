@@ -12,6 +12,8 @@ export interface RenderOptions {
 	ghostSlot?: number | null
 	/** Draw the other slots faded, so that this slot stands out (editor only). */
 	focusSlot?: number | null
+	/** Fill each area with this plain color instead of its image (editor layout mode). */
+	solid?: string | null
 }
 
 /** Opacity of the slots that are not in focus. */
@@ -78,6 +80,22 @@ export function renderComposition(
 		const asset = slot.imageId ? assets.get(slot.imageId) : undefined
 		const image = slot.imageId ? images.get(slot.imageId) : undefined
 
+		if (options.solid) {
+			// Layout mode: the structure only (border, radius and a plain fill).
+			const frame = innerRect(rect, layout, width)
+			const border = frame.x - rect.x
+			ctx.save()
+			ctx.globalAlpha = alpha
+			roundedPath(ctx, rect, radius)
+			ctx.fillStyle = layout.borderColor
+			ctx.fill()
+			roundedPath(ctx, frame, radius - border)
+			ctx.fillStyle = options.solid
+			ctx.fill()
+			ctx.restore()
+			return
+		}
+
 		if (!asset) {
 			if (!options.placeholders) return
 			ctx.save()
@@ -111,7 +129,7 @@ export function renderComposition(
 	const ghostSlot = ghost === null ? undefined : project.slots[ghost]
 	const ghostImage = ghostSlot?.imageId ? images.get(ghostSlot.imageId) : undefined
 	const ghostAsset = ghostSlot?.imageId ? assets.get(ghostSlot.imageId) : undefined
-	if (ghost !== null && ghostSlot && ghostImage && ghostAsset && rects[ghost]) {
+	if (!options.solid && ghost !== null && ghostSlot && ghostImage && ghostAsset && rects[ghost]) {
 		const frame = innerRect(rects[ghost], layout, width)
 		const border = frame.x - rects[ghost].x
 		ctx.save()
