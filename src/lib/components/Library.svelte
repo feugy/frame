@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { ImagePlus, Images, LoaderCircle, X } from '@lucide/svelte'
+	import { ImagePlus, Images, LoaderCircle, Trash2 } from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import type { DragState } from '#lib/client/drag.svelte.ts'
 	import { MAX_IMAGES } from '#lib/project.ts'
+	import CardMenu, { MENU_ITEM_DANGER } from './CardMenu.svelte'
 
 	interface Props {
 		editor: Editor
@@ -50,16 +51,16 @@
 	{:else}
 		<!-- Same cards as the template library: preview, then name. -->
 		<ul class="grid grid-cols-2 gap-2">
-			{#each editor.doc.images as image (image.id)}
+			{#each editor.doc.images as image, index (image.id)}
 				{@const slot = editor.slotOf(image.id)}
-				<li class="group relative">
+				<li class="relative">
 					<button
 						type="button"
 						title={slot >= 0
 							? `${image.name} - case ${slot + 1}. Glisser vers une case pour la déplacer.`
 							: `${image.name} - non placée. Glisser vers une case.`}
 						class={[
-							'flex w-full touch-none flex-col gap-1 rounded-md border-2 bg-white p-1 text-left',
+							'block w-full touch-none rounded-md border-2 bg-white p-1',
 							slot >= 0
 								? 'border-sky-500'
 								: 'border-neutral-200 opacity-70 hover:border-neutral-400 hover:opacity-100'
@@ -67,7 +68,8 @@
 						onpointerdown={(event) =>
 							drag.start(event, { kind: 'image', id: image.id }, editor.sources.get(image.id))}
 					>
-						<span class="relative block h-16 overflow-hidden rounded-sm bg-neutral-100">
+						<!-- The template card height: the image takes the place of the name. -->
+						<span class="relative block h-22 overflow-hidden rounded-sm bg-neutral-100">
 							{#if editor.sources.get(image.id)}
 								<img
 									src={editor.sources.get(image.id)}
@@ -84,29 +86,45 @@
 								</span>
 							{/if}
 						</span>
-						<span class="flex h-5 items-center text-[11px] leading-tight text-neutral-700">
-							<span class="truncate">{image.name || 'Image sans nom'}</span>
-						</span>
 					</button>
-					<button
-						type="button"
-						aria-label="Supprimer {image.name}"
-						title="Supprimer l'image du projet"
-						class="absolute -top-1.5 -right-1.5 hidden size-5 items-center justify-center rounded-full bg-neutral-800 text-xs text-white group-hover:flex focus:flex"
-						onclick={() => editor.removeImage(image.id)}
-					>
-						<X class="size-3.5" strokeWidth={2.5} />
-					</button>
+					<div class="absolute top-2 right-2">
+						<CardMenu
+							label="Actions pour « {image.name || 'Image sans nom'} »"
+							firstColumn={index % 2 === 0}
+							width={224}
+							buttonClass="flex size-6 items-center justify-center rounded-full bg-white/90 text-neutral-700 shadow ring-1 ring-black/10 hover:bg-white hover:text-neutral-900"
+						>
+							{#snippet children(close)}
+								<div class="mb-1 border-b border-neutral-100 px-3 pt-1 pb-2">
+									<p class="truncate font-medium text-neutral-900" title={image.name}>
+										{image.name || 'Image sans nom'}
+									</p>
+									<p class="text-neutral-500 tabular-nums">{image.width} × {image.height} px</p>
+								</div>
+								<button
+									type="button"
+									role="menuitem"
+									class={MENU_ITEM_DANGER}
+									onclick={() => {
+										close()
+										editor.removeImage(image.id)
+									}}
+								>
+									<Trash2 class="size-3.5 shrink-0" /> Supprimer
+								</button>
+							{/snippet}
+						</CardMenu>
+					</div>
 				</li>
 			{/each}
 			{#each { length: editor.uploading } as _, index (index)}
 				<li class="flex flex-col gap-1 rounded-md border-2 border-neutral-200 bg-white p-1">
 					<span
-						class="flex h-16 items-center justify-center rounded-sm bg-neutral-100 text-neutral-500"
+						class="flex h-22 flex-col items-center justify-center gap-1 rounded-sm bg-neutral-100 text-[11px] text-neutral-500"
 					>
 						<LoaderCircle class="size-4 animate-spin" />
+						Envoi…
 					</span>
-					<span class="flex h-5 items-center text-[11px] text-neutral-500">Envoi…</span>
 				</li>
 			{/each}
 		</ul>
