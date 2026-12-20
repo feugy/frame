@@ -263,7 +263,7 @@
 				{/each}
 			</div>
 			<div
-				class="grid grid-cols-3 gap-0.5 rounded-md border border-neutral-300 bg-white p-0.5"
+				class="grid grid-cols-3 rounded-md border border-neutral-300 bg-white p-0.5"
 				role="group"
 				aria-label="Position du texte dans la case"
 			>
@@ -271,7 +271,7 @@
 					{@const active = text.valign === valign && text.anchor === anchor}
 					<button
 						type="button"
-						class="group/point flex size-5 items-center justify-center rounded-sm hover:bg-sky-50"
+						class="group/point flex size-4 items-center justify-center rounded-sm hover:bg-sky-50"
 						aria-pressed={active}
 						aria-label={label}
 						title={label}
@@ -282,7 +282,7 @@
 							class={[
 								'rounded-full',
 								active
-									? 'size-2.5 bg-sky-500'
+									? 'size-2 bg-sky-500'
 									: 'size-1.5 bg-neutral-300 group-hover/point:bg-sky-400'
 							]}
 						></span>
