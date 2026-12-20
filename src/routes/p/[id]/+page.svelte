@@ -237,8 +237,9 @@
 	>
 		<!-- Left: the images, then the templates. -->
 		<aside
-			class="order-2 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:order-1 lg:max-h-[calc(100dvh-5rem)] lg:w-72 lg:overflow-y-auto"
+			class="order-2 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:order-1 lg:h-[calc(100dvh-5rem)] lg:w-72 lg:[&>*]:max-h-[calc(50%-0.5rem)]"
 		>
+			<!-- Each panel takes half of the column height at most, and its list scrolls. -->
 			<Library {editor} {drag} onadd={() => pick(null)} />
 			<TemplateLibrary {editor} />
 		</aside>
