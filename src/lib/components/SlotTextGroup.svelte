@@ -17,7 +17,8 @@
 		Underline
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
-	import { FONTS, type FontKey, type SlotText, TEXT_LIMITS } from '#lib/project.ts'
+	import { type SlotText, TEXT_LIMITS } from '#lib/project.ts'
+	import FontPicker from './FontPicker.svelte'
 	import GroupTitle from './GroupTitle.svelte'
 	import NumberField from './NumberField.svelte'
 	import { TOOLBAR, toolbarButton } from './toolbar.ts'
@@ -174,16 +175,7 @@
 
 	{#if text}
 		<div class="flex items-center gap-2">
-			<select
-				aria-label="Police"
-				class="min-w-0 flex-1 rounded border-neutral-300 bg-size-[1.25em_1.25em] bg-position-[right_0.25rem_center] py-0.5 pr-6 pl-1.5 text-xs"
-				value={text.font}
-				onchange={(event) => apply({ font: event.currentTarget.value as FontKey })}
-			>
-				{#each Object.entries(FONTS) as [key, font] (key)}
-					<option value={key} style:font-family={font.family}>{font.label}</option>
-				{/each}
-			</select>
+			<FontPicker value={text.font} onchange={(font) => apply({ font })} />
 			<div class="w-16 shrink-0">
 				<NumberField
 					label="Taille du texte"
