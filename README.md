@@ -11,7 +11,7 @@ Frame is a web app to make image compositions (grids) for Instagram.
 - Inner margin (gap), outer margin, image border, corner radius, background color and border color. Each slider has an editable value with its unit (px, %, °).
 - Global rotation, zoom and position of the grid. The image edges cut the grid.
 - The same "Transformation" actions for an image and for the grid: −90°, +90°, horizontal and vertical mirror, "Couvrir" (fill), "Ajuster" (show all), "Centrer". For the grid, a mirror changes the places of the areas; each image stays with its area and is not mirrored.
-- Layout templates: apply a template to a project (a copy), save the current layout as a new template, or overwrite a saved template.
+- Layout templates, shared by all projects: a click applies a template to the project (a copy: the project and the template are not linked). The "⋯" menu of a template renames, replaces it with the current layout, duplicates or deletes it; "Annuler" in the message undoes a replace or a delete. The template with the same layout as the project has a blue frame.
 - Drag an image to an other area to swap the images.
 - Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by any angle (slider, field, two fingers, Option + arrows), horizontal and vertical mirror, "Couvrir" (fill the area), "Ajuster" (show the whole image), "Centrer".
 - Undo and redo.

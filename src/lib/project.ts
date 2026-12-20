@@ -84,8 +84,6 @@ export interface Project {
 	createdAt: string
 	updatedAt: string
 	layout: Layout
-	/** The template that was last applied or saved. Only a hint for the interface. */
-	templateId: string | null
 	/** slots[i] goes in layout.areas[i]. */
 	slots: Slot[]
 	images: ImageAsset[]
@@ -171,6 +169,36 @@ const baseLayout = (): Omit<Layout, 'format' | 'columns' | 'rows' | 'areas'> => 
 	y: 0
 })
 
+/** True when two layouts give the same image. */
+export function sameLayout(a: Layout, b: Layout): boolean {
+	const keys = [
+		'format',
+		'columns',
+		'rows',
+		'padding',
+		'gap',
+		'borderWidth',
+		'radius',
+		'background',
+		'borderColor',
+		'rotation',
+		'zoom',
+		'x',
+		'y'
+	] as const
+	return (
+		keys.every((key) => a[key] === b[key]) &&
+		a.areas.length === b.areas.length &&
+		a.areas.every(
+			(area, index) =>
+				area.col === b.areas[index].col &&
+				area.row === b.areas[index].row &&
+				area.cols === b.areas[index].cols &&
+				area.rows === b.areas[index].rows
+		)
+	)
+}
+
 /** Layout of a new project: a 3 x 3 grid with one large area. */
 export const defaultLayout = (): Layout => ({
 	...baseLayout(),
@@ -190,7 +218,6 @@ export function createProject(id: string, name = 'Sans titre'): Project {
 		createdAt: now,
 		updatedAt: now,
 		layout,
-		templateId: null,
 		slots: layout.areas.map(emptySlot),
 		images: []
 	}
@@ -357,7 +384,6 @@ export function sanitizeProject(value: unknown, id: string): Project {
 		createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : base.createdAt,
 		updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : base.updatedAt,
 		layout,
-		templateId: legacy ? null : isId(raw.templateId) ? raw.templateId : null,
 		slots,
 		images
 	}

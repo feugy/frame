@@ -306,5 +306,20 @@
 			<CircleCheck class="size-4 shrink-0" />
 		{/if}
 		{editor.message.text}
+		{#if editor.message.action}
+			{@const action = editor.message.action}
+			<button
+				type="button"
+				class="ml-2 rounded px-2 py-0.5 font-semibold text-sky-300 hover:bg-white/10 hover:text-sky-200"
+				onclick={() => {
+					// Read the action first: the message (and the action) goes away.
+					const run = action.run
+					editor.message = null
+					run()
+				}}
+			>
+				{action.label}
+			</button>
+		{/if}
 	</div>
 {/if}

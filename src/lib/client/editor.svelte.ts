@@ -29,6 +29,7 @@ import {
 	MAX_IMAGES,
 	normalizeAngle,
 	type Project,
+	sameLayout,
 	type StyleKey,
 	type Template
 } from '../project'
@@ -48,6 +49,12 @@ export const EXPORT_FORMATS = {
 
 export type ExportFormat = keyof typeof EXPORT_FORMATS
 
+/** A button in a message, for example to undo the last action. */
+export interface MessageAction {
+	label: string
+	run: () => void | Promise<void>
+}
+
 export class Editor {
 	doc = $state() as Project
 	readonly storageMode: 'local' | 'blob'
@@ -66,7 +73,7 @@ export class Editor {
 	readonly sources = new SvelteMap<string, string>()
 	uploading = $state(0)
 	saving = $state(false)
-	message = $state<{ kind: 'info' | 'error'; text: string } | null>(null)
+	message = $state<{ kind: 'info' | 'error'; text: string; action?: MessageAction } | null>(null)
 	canUndo = $state(false)
 	canRedo = $state(false)
 
@@ -94,10 +101,12 @@ export class Editor {
 			.catch((cause) => this.notify('error', (cause as Error).message))
 	}
 
-	notify(kind: 'info' | 'error', text: string) {
-		this.message = { kind, text }
+	/** Shows a short message. An action (for example "Annuler") keeps it longer. */
+	notify(kind: 'info' | 'error', text: string, action?: MessageAction) {
+		this.message = { kind, text, action }
 		clearTimeout(this.messageTimer)
-		this.messageTimer = setTimeout(() => (this.message = null), kind === 'error' ? 8000 : 3000)
+		const delay = kind === 'error' ? 8000 : action ? 6000 : 3000
+		this.messageTimer = setTimeout(() => (this.message = null), delay)
 	}
 
 	asset(id: string | null) {
@@ -327,13 +336,10 @@ export class Editor {
 
 	// Templates -------------------------------------------------------------
 
-	/** The template of the project, when it still exists. */
-	template = $derived(this.templates.find((template) => template.id === this.doc.templateId))
-
-	/** True when the layout differs from its template. */
-	layoutChanged = $derived(
-		!this.template || JSON.stringify(this.template.layout) !== JSON.stringify(this.doc.layout)
-	)
+	/** True when the layout of the project is the same as the template. */
+	matchesTemplate(template: Template) {
+		return sameLayout(template.layout, this.doc.layout)
+	}
 
 	/** Copies the template layout into the project. Later template changes do not apply. */
 	applyTemplate(template: Template) {
@@ -341,54 +347,97 @@ export class Editor {
 		const areas = layout.areas
 		this.doc.slots = remapSlots(this.doc.layout.areas, this.doc.slots, areas)
 		this.doc.layout = layout
-		this.doc.templateId = template.id
 		this.reclamp()
 		this.selected = null
 		this.selectedArea = null
 		this.commit()
 	}
 
-	private async sendTemplate(url: string, method: 'POST' | 'PUT', name: string) {
+	private async sendTemplate(url: string, method: 'POST' | 'PUT', name: string, layout: Layout) {
 		const response = await fetch(url, {
 			method,
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ name, layout: $state.snapshot(this.doc.layout) })
+			body: JSON.stringify({ name, layout: $state.snapshot(layout) })
 		})
 		if (!response.ok) throw new Error(`Modèle non enregistré (${response.status})`)
 		return (await response.json()) as Template
 	}
 
-	/** Saves the current layout as a new template. */
-	async saveTemplate(name: string) {
+	/** Adds or replaces a template in the list, which stays sorted by name. */
+	private putTemplate(template: Template) {
+		this.templates = [...this.templates.filter((item) => item.id !== template.id), template].sort(
+			(a, b) => a.name.localeCompare(b.name, 'fr')
+		)
+	}
+
+	/** Saves the current layout as a new template. Returns it, or null on failure. */
+	async saveTemplate(name: string): Promise<Template | null> {
 		try {
-			const template = await this.sendTemplate('/api/templates', 'POST', name)
-			this.templates = [...this.templates, template]
-			this.doc.templateId = template.id
-			this.commit()
-			this.notify('info', `Modèle « ${template.name} » créé.`)
+			const template = await this.sendTemplate('/api/templates', 'POST', name, this.doc.layout)
+			this.putTemplate(template)
+			return template
+		} catch (cause) {
+			this.notify('error', (cause as Error).message)
+			return null
+		}
+	}
+
+	async renameTemplate(template: Template, name: string) {
+		try {
+			const url = `/api/templates/${template.id}`
+			this.putTemplate(await this.sendTemplate(url, 'PUT', name, template.layout))
 		} catch (cause) {
 			this.notify('error', (cause as Error).message)
 		}
 	}
 
-	/** Replaces the layout of a saved template with the current layout. */
-	async overwriteTemplate(template: Template) {
+	/** Replaces the layout of a template with the current layout. The message can undo it. */
+	async replaceTemplate(template: Template) {
+		const previous = $state.snapshot(template.layout) as Layout
+		const url = `/api/templates/${template.id}`
 		try {
-			const saved = await this.sendTemplate(`/api/templates/${template.id}`, 'PUT', template.name)
-			this.templates = this.templates.map((item) => (item.id === saved.id ? saved : item))
-			this.doc.templateId = saved.id
-			this.commit()
-			this.notify('info', `Modèle « ${saved.name} » mis à jour.`)
+			const saved = await this.sendTemplate(url, 'PUT', template.name, this.doc.layout)
+			this.putTemplate(saved)
+			this.notify('info', `Modèle « ${saved.name} » remplacé.`, {
+				label: 'Annuler',
+				run: async () => {
+					try {
+						this.putTemplate(await this.sendTemplate(url, 'PUT', saved.name, previous))
+					} catch (cause) {
+						this.notify('error', (cause as Error).message)
+					}
+				}
+			})
 		} catch (cause) {
 			this.notify('error', (cause as Error).message)
 		}
 	}
 
+	async duplicateTemplate(template: Template) {
+		try {
+			const name = `${template.name} (copie)`
+			this.putTemplate(await this.sendTemplate('/api/templates', 'POST', name, template.layout))
+		} catch (cause) {
+			this.notify('error', (cause as Error).message)
+		}
+	}
+
+	/** Deletes a template. The message can undo it (the template comes back as a new copy). */
 	async deleteTemplate(template: Template) {
 		const response = await fetch(`/api/templates/${template.id}`, { method: 'DELETE' })
 		if (!response.ok) return this.notify('error', `Suppression impossible (${response.status})`)
 		this.templates = this.templates.filter((item) => item.id !== template.id)
-		this.notify('info', `Modèle « ${template.name} » supprimé.`)
+		const layout = $state.snapshot(template.layout) as Layout
+		this.notify('info', `Modèle « ${template.name} » supprimé.`, {
+			label: 'Annuler',
+			run: async () => {
+				try {
+					this.putTemplate(await this.sendTemplate('/api/templates', 'POST', template.name, layout))
+				} catch (cause) {
+					this.notify('error', (cause as Error).message)
+				}
+			}
+		})
 	}
 
 	// Crop ------------------------------------------------------------------
