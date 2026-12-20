@@ -4,7 +4,6 @@
 		FileImage,
 		ImagePlus,
 		PaintBucket,
-		MousePointerClick,
 		RotateCw,
 		SlidersHorizontal,
 		Trash2,
@@ -43,10 +42,6 @@
 <div class="flex flex-col gap-6">
 	{#if selected === null || !slot}
 		<!-- No selection: the panel and the gestures change the grid. -->
-		<p class="-mb-2 flex items-center gap-2 text-xs text-neutral-500">
-			<MousePointerClick class="size-4 shrink-0" />
-			Cliquez sur une case pour régler sa photo, son texte et son fond.
-		</p>
 		<LayoutPanel {editor} />
 	{:else}
 		<section>
