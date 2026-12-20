@@ -1,0 +1,98 @@
+import type { Rect } from './layout'
+import { FONTS, type SlotText } from './project'
+
+/** Width of a string, in pixels, with the current font (for example `ctx.measureText`). */
+export type Measure = (text: string) => number
+
+/** CSS font of a text, for a canvas context. `unit` converts base units to pixels. */
+export function textFont(text: SlotText, unit: number) {
+	const style = text.italic ? 'italic ' : ''
+	const weight = text.bold ? 700 : 400
+	return `${style}${weight} ${text.size * unit}px ${FONTS[text.font].family}`
+}
+
+/** Cuts a word that is wider than the width into parts that fit (one character at least). */
+function cutWord(word: string, width: number, measure: Measure): string[] {
+	const parts: string[] = []
+	let part = ''
+	for (const char of word) {
+		if (part && measure(part + char) > width) {
+			parts.push(part)
+			part = char
+		} else part += char
+	}
+	if (part) parts.push(part)
+	return parts
+}
+
+/**
+ * Splits a text into lines that fit the width. The line breaks of the text stay. Lines break
+ * between words; a word wider than the width is cut. Empty lines stay (they make space).
+ */
+export function wrapText(content: string, width: number, measure: Measure): string[] {
+	const lines: string[] = []
+	for (const paragraph of content.split(/\r?\n/)) {
+		const words = paragraph.split(/\s+/).filter(Boolean)
+		if (words.length === 0) {
+			lines.push('')
+			continue
+		}
+		let line = ''
+		for (const word of words) {
+			const candidate = line ? `${line} ${word}` : word
+			if (measure(candidate) <= width) {
+				line = candidate
+				continue
+			}
+			if (line) lines.push(line)
+			const parts = measure(word) > width ? cutWord(word, width, measure) : [word]
+			lines.push(...parts.slice(0, -1))
+			line = parts.at(-1) ?? ''
+		}
+		lines.push(line)
+	}
+	return lines
+}
+
+export interface TextLine {
+	text: string
+	/** Left edge of the line. */
+	x: number
+	/** Vertical middle of the line (draw with `textBaseline = 'middle'`). */
+	y: number
+}
+
+/** Places the lines of a text in a frame: padding, then horizontal and vertical alignment. */
+export function layoutText(
+	text: SlotText,
+	frame: Rect,
+	unit: number,
+	measure: Measure
+): TextLine[] {
+	const padding = Math.min(text.padding * unit, frame.w / 2, frame.h / 2)
+	const box = {
+		x: frame.x + padding,
+		y: frame.y + padding,
+		w: frame.w - 2 * padding,
+		h: frame.h - 2 * padding
+	}
+	const lines = wrapText(text.content, Math.max(1, box.w), measure)
+	const lineHeight = text.size * unit * text.lineHeight
+	const height = lines.length * lineHeight
+	const top =
+		text.valign === 'top'
+			? box.y
+			: text.valign === 'bottom'
+				? box.y + box.h - height
+				: box.y + (box.h - height) / 2
+	return lines.map((line, index) => {
+		const width = measure(line)
+		const x =
+			text.align === 'left'
+				? box.x
+				: text.align === 'right'
+					? box.x + box.w - width
+					: box.x + (box.w - width) / 2
+		return { text: line, x, y: top + (index + 0.5) * lineHeight }
+	})
+}

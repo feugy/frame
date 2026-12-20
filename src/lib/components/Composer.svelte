@@ -3,7 +3,10 @@
 	import type { Side } from '#lib/grid.ts'
 	import { areaRects, canvasSize, type Rect } from '#lib/layout.ts'
 	import { renderComposition } from '#lib/render.ts'
-	import { BASE_SIZE, type Project, singleAreas } from '#lib/project.ts'
+	import { untrack } from 'svelte'
+	import { BASE_SIZE, hasContent, type Project, singleAreas } from '#lib/project.ts'
+	import { textFont } from '#lib/text.ts'
+	import { loadFonts } from '#lib/client/fonts.ts'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import type { DragState } from '#lib/client/drag.svelte.ts'
 
@@ -41,9 +44,20 @@
 		height: `${(rect.h / size.height) * 100}%`
 	})
 
+	// Fonts: the canvas draws with the loaded fonts only. Render again when they are ready.
+	let fontsVersion = $state(0)
+	const fontKey = $derived(
+		doc.slots.map((slot) => (slot.text ? textFont(slot.text, 1) + slot.text.content : '')).join('|')
+	)
+	$effect(() => {
+		if (!fontKey.replaceAll('|', '')) return
+		untrack(() => loadFonts($state.snapshot(editor.doc) as Project)).then(() => (fontsVersion += 1))
+	})
+
 	// Render ---------------------------------------------------------------
 
 	$effect(() => {
+		void fontsVersion
 		const project = $state.snapshot(editor.doc) as Project
 		const images = new Map(editor.images)
 		const ghost = ghostSlot
@@ -516,7 +530,7 @@
 					data-slot={index}
 					role="button"
 					tabindex="0"
-					aria-label={slot?.imageId ? `Case ${index + 1}` : `Case ${index + 1}, vide`}
+					aria-label={hasContent(slot) ? `Case ${index + 1}` : `Case ${index + 1}, vide`}
 					aria-pressed={isSelected}
 					class={[
 						'group pointer-events-auto absolute outline-offset-2 transition-[outline-color]',
@@ -533,7 +547,6 @@
 					{onpointermove}
 					{onpointerup}
 					onpointercancel={onpointerup}
-					onclick={() => !slot?.imageId && onpick(index)}
 					ondblclick={() => {
 						if (!slot?.imageId) return
 						// The clicks of a double click do not clear the selection.
@@ -543,28 +556,34 @@
 					onkeydown={(event) => {
 						if (event.key === 'Enter' || event.key === ' ') {
 							event.preventDefault()
-							if (slot?.imageId) editor.selected = index
-							else onpick(index)
+							editor.selected = index
 						}
 					}}
 					ondragover={(event) => ondragover(event, index)}
 					ondragleave={() => (fileTarget = null)}
 					ondrop={(event) => ondrop(event, index)}
 				>
-					{#if !slot?.imageId}
-						<div
-							class="pointer-events-none flex h-full w-full flex-col items-center justify-center gap-1 text-center text-xs text-neutral-500"
-						>
-							<ImagePlus
-								class={rect.w * rect.h > 120_000 ? 'size-8' : 'size-6'}
-								strokeWidth={1.5}
-							/>
+					{#if !hasContent(slot)}
+						<!-- Empty area: a click selects it (for a color or a text), the icon adds a photo. -->
+						<div class="flex h-full w-full items-center justify-center">
+							<button
+								type="button"
+								class="rounded-full p-2 text-neutral-500 hover:bg-black/5 hover:text-neutral-800"
+								title="Ajouter une photo"
+								aria-label="Ajouter une photo dans la case {index + 1}"
+								onclick={() => onpick(index)}
+							>
+								<ImagePlus
+									class={rect.w * rect.h > 120_000 ? 'size-8' : 'size-6'}
+									strokeWidth={1.5}
+								/>
+							</button>
 						</div>
 					{:else}
 						<button
 							type="button"
-							title="Glisser pour déplacer l'image vers une autre case"
-							aria-label="Déplacer l'image"
+							title="Glisser pour déplacer le contenu vers une autre case"
+							aria-label="Déplacer le contenu de la case"
 							class={[
 								'absolute top-1.5 left-1.5 flex size-7 cursor-move items-center justify-center rounded-full bg-black/55 text-white shadow transition-opacity',
 								isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
@@ -572,7 +591,11 @@
 							onpointerdown={(event) => {
 								event.stopPropagation()
 								event.preventDefault()
-								drag.start(event, { kind: 'slot', index }, editor.sources.get(slot.imageId!))
+								drag.start(
+									event,
+									{ kind: 'slot', index },
+									slot.imageId ? editor.sources.get(slot.imageId) : undefined
+								)
 							}}
 						>
 							<Move class="size-4" />

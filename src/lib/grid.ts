@@ -1,4 +1,4 @@
-import { type Area, emptySlot, singleAreas, type Slot, sortAreas } from './project'
+import { type Area, emptySlot, hasContent, singleAreas, type Slot, sortAreas } from './project'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 
@@ -34,8 +34,8 @@ export function resizeAreas(areas: Area[], columns: number, rows: number): Area[
 /**
  * Gives the slots of the old areas to the new areas. A new area gets the slot of the old area
  * that starts at the same cell, else the slot of the old area that contains its first cell.
- * Each slot goes to one area only. Then the images without a place go to the empty areas,
- * in reading order. The images that still have no place stay in the image list.
+ * Each slot goes to one area only. Then the slots without a place (image, color or text) go to
+ * the empty areas, in reading order. The images that still have no place stay in the image list.
  */
 export function remapSlots(oldAreas: Area[], oldSlots: Slot[], newAreas: Area[]): Slot[] {
 	const used = new Set<number>()
@@ -50,8 +50,9 @@ export function remapSlots(oldAreas: Area[], oldSlots: Slot[], newAreas: Area[])
 	const placed = newAreas.map(
 		(area, index) => same[index] ?? take(areaAt(oldAreas, area.col, area.row)) ?? emptySlot()
 	)
-	const homeless = oldSlots.filter((slot, index) => !used.has(index) && slot?.imageId)
-	return placed.map((slot) => (slot.imageId ? slot : (homeless.shift() ?? slot)))
+	// An area with a color or a text keeps it: only the empty areas get the other slots.
+	const homeless = oldSlots.filter((slot, index) => !used.has(index) && hasContent(slot))
+	return placed.map((slot) => (hasContent(slot) ? slot : (homeless.shift() ?? slot)))
 }
 
 /**

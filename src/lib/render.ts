@@ -1,5 +1,6 @@
 import { areaRects, canvasSize, gridTransform, innerRect, placement, type Rect } from './layout'
-import { BASE_SIZE, type Project, type Slot } from './project'
+import { BASE_SIZE, hasContent, type Project, type Slot, type SlotText } from './project'
+import { layoutText, textFont } from './text'
 
 export type Drawable = HTMLImageElement | ImageBitmap | HTMLCanvasElement
 
@@ -45,6 +46,20 @@ function drawImage(
 	ctx.drawImage(image, -w / 2, -h / 2, w, h)
 }
 
+/** Draws the text of a slot. The caller clips to the frame. */
+function drawText(ctx: Context, text: SlotText, frame: Rect, unit: number) {
+	ctx.save()
+	ctx.font = textFont(text, unit)
+	if ('letterSpacing' in ctx) ctx.letterSpacing = `${text.letterSpacing * unit}px`
+	ctx.fillStyle = text.color
+	ctx.textAlign = 'left'
+	ctx.textBaseline = 'middle'
+	for (const line of layoutText(text, frame, unit, (value) => ctx.measureText(value).width)) {
+		ctx.fillText(line.text, line.x, line.y)
+	}
+	ctx.restore()
+}
+
 /** Draws the composition. The same code renders the editor preview and the export. */
 export function renderComposition(
 	ctx: Context,
@@ -81,7 +96,7 @@ export function renderComposition(
 		const asset = slot.imageId ? assets.get(slot.imageId) : undefined
 		const image = slot.imageId ? images.get(slot.imageId) : undefined
 
-		if (!asset) {
+		if (!hasContent(slot) || (slot.imageId && !asset && !slot.fill && !slot.text)) {
 			if (!options.placeholders) return
 			ctx.save()
 			ctx.globalAlpha = alpha
@@ -106,7 +121,16 @@ export function renderComposition(
 		ctx.fill()
 		roundedPath(ctx, frame, radius - border)
 		ctx.clip()
-		if (image) drawImage(ctx, image, slot, asset, frame)
+		if (slot.fill) {
+			ctx.fillStyle = slot.fill
+			ctx.fillRect(frame.x, frame.y, frame.w, frame.h)
+		}
+		if (image && asset) {
+			ctx.save()
+			drawImage(ctx, image, slot, asset, frame)
+			ctx.restore()
+		}
+		if (slot.text) drawText(ctx, slot.text, frame, unit)
 		ctx.restore()
 	})
 
@@ -124,7 +148,11 @@ export function renderComposition(
 		ctx.save()
 		roundedPath(ctx, frame, radius - border)
 		ctx.clip()
+		ctx.save()
 		drawImage(ctx, ghostImage, ghostSlot, ghostAsset, frame)
+		ctx.restore()
+		// The text stays over the image while the crop changes.
+		if (ghostSlot.text) drawText(ctx, ghostSlot.text, frame, unit)
 		ctx.restore()
 	}
 	ctx.restore()

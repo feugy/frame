@@ -21,6 +21,7 @@ import {
 	type Area,
 	type Crop,
 	defaultCrop,
+	defaultText,
 	emptySlot,
 	type Format,
 	type Layout,
@@ -30,10 +31,13 @@ import {
 	normalizeAngle,
 	type Project,
 	sameLayout,
+	type SlotText,
+	hasContent,
 	type StyleKey,
 	type Template
 } from '../project'
 import { canvasToBlob, renderToCanvas } from '../render'
+import { loadFonts } from './fonts'
 import { fileUrl, loadImage, uploadImage } from './images'
 
 const HISTORY_LIMIT = 100
@@ -187,21 +191,47 @@ export class Editor {
 
 	/** Places an image in a slot, with a new crop. The same image can be in several slots. */
 	place(index: number, imageId: string) {
-		if (this.doc.slots[index]?.imageId === imageId) return
-		this.doc.slots[index] = { imageId, crop: defaultCrop() }
+		const slot = this.doc.slots[index]
+		if (!slot || slot.imageId === imageId) return
+		// The color and the text of the area stay.
+		this.doc.slots[index] = { ...slot, imageId, crop: defaultCrop() }
 		this.reclamp()
 		this.selected = index
 		this.commit()
 	}
 
+	/** Removes the image of a slot. Its color and its text stay. */
 	clearSlot(index: number) {
-		this.doc.slots[index] = emptySlot()
+		const slot = this.doc.slots[index]
+		if (!slot) return
+		this.doc.slots[index] = { ...slot, imageId: null, crop: defaultCrop() }
 		this.commit()
+	}
+
+	/** Live update of the text of a slot. Without text, it starts from the default text. */
+	setText(index: number, change: Partial<SlotText>) {
+		const slot = this.doc.slots[index]
+		if (!slot) return
+		slot.text = { ...(slot.text ?? defaultText()), ...change }
+	}
+
+	removeText(index: number) {
+		const slot = this.doc.slots[index]
+		if (!slot?.text) return
+		slot.text = null
+		this.commit()
+	}
+
+	/** Live update of the plain color of a slot (null: the border color shows). */
+	setFill(index: number, color: string | null) {
+		const slot = this.doc.slots[index]
+		if (slot) slot.fill = color
 	}
 
 	removeImage(imageId: string) {
 		for (const [index, slot] of this.doc.slots.entries()) {
-			if (slot.imageId === imageId) this.doc.slots[index] = emptySlot()
+			if (slot.imageId === imageId)
+				this.doc.slots[index] = { ...slot, imageId: null, crop: defaultCrop() }
 		}
 		this.doc.images = this.doc.images.filter((image) => image.id !== imageId)
 		this.commit()
@@ -556,7 +586,9 @@ export class Editor {
 	}
 
 	private async savePreview() {
-		const canvas = renderToCanvas($state.snapshot(this.doc) as Project, this.images, PREVIEW_SIZE)
+		const project = $state.snapshot(this.doc) as Project
+		await loadFonts(project)
+		const canvas = renderToCanvas(project, this.images, PREVIEW_SIZE)
 		const blob = await canvasToBlob(canvas, 'image/jpeg', 0.85)
 		await fetch(`/api/projects/${this.doc.id}/preview`, {
 			method: 'PUT',
@@ -566,11 +598,16 @@ export class Editor {
 	}
 
 	missingImages() {
-		return this.doc.slots.filter((slot) => !slot.imageId || !this.images.has(slot.imageId)).length
+		// An area with a color or a text is not empty.
+		return this.doc.slots.filter(
+			(slot) => !hasContent(slot) || (!!slot.imageId && !this.images.has(slot.imageId))
+		).length
 	}
 
 	async export(width: number, format: ExportFormat) {
-		const canvas = renderToCanvas($state.snapshot(this.doc) as Project, this.images, width)
+		const project = $state.snapshot(this.doc) as Project
+		await loadFonts(project)
+		const canvas = renderToCanvas(project, this.images, width)
 		const { type, extension, quality } = EXPORT_FORMATS[format]
 		const blob = await canvasToBlob(canvas, type, quality)
 		// Browsers that cannot encode a format return a PNG instead.

@@ -4,6 +4,7 @@
 		FileImage,
 		ImageMinus,
 		ImagePlus,
+		PaintBucket,
 		LayoutGrid,
 		MousePointerClick,
 		RotateCw,
@@ -18,8 +19,15 @@
 	import NumberField from './NumberField.svelte'
 	import TransformGroup from './TransformGroup.svelte'
 	import LayoutPanel from './LayoutPanel.svelte'
+	import SlotTextGroup from './SlotTextGroup.svelte'
 
-	let { editor }: { editor: Editor } = $props()
+	interface Props {
+		editor: Editor
+		/** Opens the file picker for a slot. */
+		onpick: (slot: number) => void
+	}
+
+	let { editor, onpick }: Props = $props()
 
 	const doc = $derived(editor.doc)
 	const selected = $derived(editor.selected)
@@ -48,20 +56,21 @@
 		<LayoutPanel {editor} />
 	{:else}
 		<section>
-			{@render section(
-				SlidersHorizontal,
-				selected === null ? 'Image' : `Image - case ${selected + 1}`
-			)}
+			{@render section(SlidersHorizontal, selected === null ? 'Case' : `Case ${selected + 1}`)}
 			{#if selected === null || !slot}
 				<p class="flex items-center gap-2 text-sm text-neutral-500">
 					<MousePointerClick class="size-4 shrink-0" />
 					Sélectionnez une case de la grille.
 				</p>
 			{:else if !slot.imageId || !asset}
-				<p class="flex items-center gap-2 text-sm text-neutral-500">
-					<ImagePlus class="size-4 shrink-0" />
-					Case vide. Cliquez dessus ou glissez une image de la liste.
-				</p>
+				<div class="flex items-center gap-2">
+					<span class="min-w-0 flex-1 text-sm text-neutral-500">
+						Pas de photo. Glissez-en une de la liste, ou :
+					</span>
+					<button type="button" class="btn shrink-0 text-xs" onclick={() => onpick(selected)}>
+						<ImagePlus class="size-4" /> Choisir une photo
+					</button>
+				</div>
 			{:else}
 				{@const index = selected}
 				{@const image = asset}
@@ -176,5 +185,38 @@
 				</div>
 			{/if}
 		</section>
+		{#if selected !== null && slot}
+			{@const index = selected}
+			<SlotTextGroup {editor} {index} />
+			<div class="flex flex-col gap-3">
+				<GroupTitle
+					icon={PaintBucket}
+					title="Fond"
+					help="Couleur de la case : elle se voit là où la photo ne couvre pas la case, et sous le texte. Sans couleur, la couleur de bordure se voit."
+				/>
+				<div class="flex items-center gap-2 text-sm text-neutral-700">
+					<input
+						type="color"
+						aria-label="Couleur de fond de la case"
+						class="size-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+						value={slot.fill ?? doc.layout.borderColor}
+						oninput={(event) => editor.setFill(index, event.currentTarget.value)}
+						onchange={() => editor.commit()}
+					/>
+					<span class="flex-1">{slot.fill ? slot.fill.toUpperCase() : 'Aucune couleur'}</span>
+					<button
+						type="button"
+						class="btn text-xs"
+						disabled={!slot.fill}
+						onclick={() => {
+							editor.setFill(index, null)
+							editor.commit()
+						}}
+					>
+						Aucune
+					</button>
+				</div>
+			</div>
+		{/if}
 	{/if}
 </div>

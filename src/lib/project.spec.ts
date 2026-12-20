@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
 	createProject,
 	defaultCrop,
+	defaultText,
+	hasContent,
 	imageKey,
 	defaultLayout,
 	isId,
@@ -84,5 +86,50 @@ describe('starter templates', () => {
 
 	it('start with the layout of a new project', () => {
 		expect(sameLayout(STARTER_TEMPLATES[0].layout, defaultLayout())).toBe(true)
+	})
+})
+
+describe('slot color and text', () => {
+	const withSlot = (slot: Record<string, unknown>) => {
+		const project = createProject(ID) as unknown as { slots: Record<string, unknown>[] }
+		project.slots[0] = { imageId: null, crop: defaultCrop(), ...slot }
+		return sanitizeProject(project, ID).slots[0]
+	}
+
+	it('keeps a valid color and a valid text', () => {
+		const text = { ...defaultText(), content: 'Été 2026', font: 'script' as const, size: 90 }
+		const slot = withSlot({ fill: '#ff8800', text })
+		expect(slot.fill).toBe('#ff8800')
+		expect(slot.text).toEqual(text)
+		expect(hasContent(slot)).toBe(true)
+	})
+
+	it('corrects the bad values, and drops an empty text or a bad color', () => {
+		const slot = withSlot({
+			fill: 'orange',
+			text: {
+				content: 'Titre',
+				font: 'comic',
+				size: 9999,
+				color: 'red',
+				align: 'justify',
+				lineHeight: -1
+			}
+		})
+		expect(slot).not.toHaveProperty('fill')
+		expect(slot.text).toMatchObject({
+			content: 'Titre',
+			font: 'sans',
+			size: 240,
+			color: defaultText().color,
+			align: 'center',
+			lineHeight: 0.8
+		})
+		expect(withSlot({ text: { ...defaultText(), content: '   ' } })).not.toHaveProperty('text')
+	})
+
+	it('keeps the old slot format when there is no color and no text', () => {
+		expect(withSlot({})).toEqual({ imageId: null, crop: defaultCrop() })
+		expect(hasContent(withSlot({}))).toBe(false)
 	})
 })

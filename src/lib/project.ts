@@ -33,10 +33,67 @@ export interface Crop {
 	flipY: boolean
 }
 
+/** Fonts of the area texts. The CSS loads them (see src/routes/layout.css). */
+export const FONTS = {
+	sans: { label: 'Sans-serif', family: '"Inter Variable", system-ui, sans-serif' },
+	serif: { label: 'Serif', family: '"Playfair Display Variable", Georgia, serif' },
+	script: { label: 'Manuscrite', family: '"Caveat Variable", cursive' },
+	condensed: { label: 'Condensée', family: '"Oswald Variable", "Arial Narrow", sans-serif' }
+} as const
+
+export type FontKey = keyof typeof FONTS
+
+/** Text on an area, over its image. Sizes are in base units (an image 1080 px wide). */
+export interface SlotText {
+	content: string
+	font: FontKey
+	size: number
+	bold: boolean
+	italic: boolean
+	color: string
+	align: 'left' | 'center' | 'right'
+	valign: 'top' | 'middle' | 'bottom'
+	/** Line height, as a multiple of the font size. */
+	lineHeight: number
+	letterSpacing: number
+	/** Space between the area edges and the text. */
+	padding: number
+}
+
+export const TEXT_LIMITS = {
+	content: 1000,
+	size: { min: 8, max: 240, step: 1 },
+	lineHeight: { min: 0.8, max: 3, step: 0.05 },
+	letterSpacing: { min: -10, max: 50, step: 0.5 },
+	padding: { min: 0, max: 200, step: 1 }
+} as const
+
+export const defaultText = (): SlotText => ({
+	content: '',
+	font: 'sans',
+	size: 64,
+	bold: true,
+	italic: false,
+	color: '#171717',
+	align: 'center',
+	valign: 'middle',
+	lineHeight: 1.2,
+	letterSpacing: 0,
+	padding: 48
+})
+
 export interface Slot {
 	imageId: string | null
 	crop: Crop
+	/** Plain color of the area, behind the image. Without it, the border color shows. */
+	fill?: string | null
+	/** Text over the image. */
+	text?: SlotText | null
 }
+
+/** True when the slot shows something: an image, a color or a text. */
+export const hasContent = (slot: Slot | undefined) =>
+	!!slot && (!!slot.imageId || !!slot.fill || !!slot.text)
 
 export interface ImageAsset {
 	id: string
@@ -281,6 +338,31 @@ function color(value: unknown, fallback: string) {
 	return typeof value === 'string' && COLOR.test(value) ? value.toLowerCase() : fallback
 }
 
+function sanitizeText(value: unknown): SlotText | null {
+	if (!value || typeof value !== 'object') return null
+	const raw = value as Record<string, unknown>
+	const base = defaultText()
+	const content = str(raw.content, '', TEXT_LIMITS.content)
+	if (!content.trim()) return null
+	const pick = <T extends string>(item: unknown, values: readonly T[], fallback: T): T =>
+		values.includes(item as T) ? (item as T) : fallback
+	const limit = (key: 'size' | 'lineHeight' | 'letterSpacing' | 'padding') =>
+		num(raw[key], base[key], TEXT_LIMITS[key].min, TEXT_LIMITS[key].max)
+	return {
+		content,
+		font: pick(raw.font, Object.keys(FONTS) as FontKey[], base.font),
+		size: limit('size'),
+		bold: typeof raw.bold === 'boolean' ? raw.bold : base.bold,
+		italic: raw.italic === true,
+		color: typeof raw.color === 'string' && COLOR.test(raw.color) ? raw.color : base.color,
+		align: pick(raw.align, ['left', 'center', 'right'] as const, base.align),
+		valign: pick(raw.valign, ['top', 'middle', 'bottom'] as const, base.valign),
+		lineHeight: limit('lineHeight'),
+		letterSpacing: limit('letterSpacing'),
+		padding: limit('padding')
+	}
+}
+
 function sanitizeCrop(value: unknown): Crop {
 	const raw = (value ?? {}) as Record<string, unknown>
 	return {
@@ -396,7 +478,12 @@ export function sanitizeProject(value: unknown, id: string): Project {
 	const slots: Slot[] = layout.areas.map((_, index) => {
 		const slot = (rawSlots[index] ?? {}) as Record<string, unknown>
 		const imageId = isId(slot.imageId) && seen.has(slot.imageId) ? slot.imageId : null
-		return { imageId, crop: imageId ? sanitizeCrop(slot.crop) : defaultCrop() }
+		const result: Slot = { imageId, crop: imageId ? sanitizeCrop(slot.crop) : defaultCrop() }
+		// Optional parts: only when they are set, so that the old files stay the same.
+		if (typeof slot.fill === 'string' && COLOR.test(slot.fill)) result.fill = slot.fill
+		const text = sanitizeText(slot.text)
+		if (text) result.text = text
+		return result
 	})
 	return {
 		version: 2,

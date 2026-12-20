@@ -276,7 +276,7 @@
 			<div
 				class="min-h-0 flex-1 rounded-xl border border-neutral-200 bg-white p-4 lg:overflow-y-auto"
 			>
-				<Inspector {editor} />
+				<Inspector {editor} onpick={pick} />
 			</div>
 		</aside>
 	</main>
