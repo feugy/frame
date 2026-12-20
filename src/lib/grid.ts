@@ -1,5 +1,7 @@
 import { type Area, emptySlot, singleAreas, type Slot, sortAreas } from './project'
 
+export type Side = 'top' | 'right' | 'bottom' | 'left'
+
 const contains = (area: Area, col: number, row: number) =>
 	col >= area.col && col < area.col + area.cols && row >= area.row && row < area.row + area.rows
 
@@ -9,67 +11,9 @@ const intersects = (a: Area, b: Area) =>
 	a.row < b.row + b.rows &&
 	b.row < a.row + a.rows
 
-const inside = (inner: Area, outer: Area) =>
-	inner.col >= outer.col &&
-	inner.row >= outer.row &&
-	inner.col + inner.cols <= outer.col + outer.cols &&
-	inner.row + inner.rows <= outer.row + outer.rows
-
 /** Index of the area that contains the cell. */
 export function areaAt(areas: Area[], col: number, row: number) {
 	return areas.findIndex((area) => contains(area, col, row))
-}
-
-/** The rectangle between two cells (inclusive). */
-export function rectBetween(
-	a: { col: number; row: number },
-	b: { col: number; row: number }
-): Area {
-	const col = Math.min(a.col, b.col)
-	const row = Math.min(a.row, b.row)
-	return { col, row, cols: Math.abs(a.col - b.col) + 1, rows: Math.abs(a.row - b.row) + 1 }
-}
-
-/**
- * Grows the selection until it does not cut an area. The result can replace all the areas
- * that it contains, and the grid stays valid.
- */
-export function expandSelection(areas: Area[], selection: Area): Area {
-	let result = { ...selection }
-	for (let changed = true; changed;) {
-		changed = false
-		for (const area of areas) {
-			if (!intersects(area, result) || inside(area, result)) continue
-			const col = Math.min(result.col, area.col)
-			const row = Math.min(result.row, area.row)
-			result = {
-				col,
-				row,
-				cols: Math.max(result.col + result.cols, area.col + area.cols) - col,
-				rows: Math.max(result.row + result.rows, area.row + area.rows) - row
-			}
-			changed = true
-		}
-	}
-	return result
-}
-
-/** Merges the selection (grown to full areas) into one area. */
-export function mergeAreas(areas: Area[], selection: Area): Area[] {
-	const merged = expandSelection(areas, selection)
-	return sortAreas([...areas.filter((area) => !inside(area, merged)), merged])
-}
-
-/** Splits one area into 1x1 areas. */
-export function splitArea(areas: Area[], index: number): Area[] {
-	const target = areas[index]
-	if (!target) return areas
-	const cells = singleAreas(target.cols, target.rows).map((cell) => ({
-		...cell,
-		col: cell.col + target.col,
-		row: cell.row + target.row
-	}))
-	return sortAreas([...areas.filter((_, i) => i !== index), ...cells])
 }
 
 /** Changes the grid size. Areas are cut at the new limits, and new cells get 1x1 areas. */
@@ -108,51 +52,6 @@ export function remapSlots(oldAreas: Area[], oldSlots: Slot[], newAreas: Area[])
 }
 
 /**
- * Gives an area a new size, from its first cell (top left). It grows to the right and down.
- * Areas that the new size cuts join it. The cells that it frees become 1x1 areas.
- */
-export function resizeArea(
-	areas: Area[],
-	index: number,
-	cols: number,
-	rows: number,
-	gridColumns: number,
-	gridRows: number
-): Area[] {
-	const area = areas[index]
-	if (!area) return areas
-	const target = {
-		col: area.col,
-		row: area.row,
-		cols: Math.max(1, Math.min(cols, gridColumns - area.col)),
-		rows: Math.max(1, Math.min(rows, gridRows - area.row))
-	}
-	const split = splitArea(areas, index)
-	return target.cols * target.rows > 1 ? mergeAreas(split, target) : split
-}
-
-/**
- * True when the area can take the new size without cutting an other area.
- * The new size must stay in the grid, and each area that it touches must be fully inside it.
- */
-export function canResizeArea(
-	areas: Area[],
-	index: number,
-	cols: number,
-	rows: number,
-	gridColumns: number,
-	gridRows: number
-): boolean {
-	const area = areas[index]
-	if (!area || cols < 1 || rows < 1) return false
-	if (area.col + cols > gridColumns || area.row + rows > gridRows) return false
-	const target = { col: area.col, row: area.row, cols, rows }
-	return areas.every(
-		(other, i) => i === index || !intersects(other, target) || inside(other, target)
-	)
-}
-
-/**
  * Mirrors the layout: "horizontal" changes left and right, "vertical" changes top and bottom.
  * Each slot stays with its area. Returns the areas in reading order, and the slots in the same order.
  */
@@ -177,5 +76,136 @@ export function mirrorLayout(
 		slots: items.map((item) => item.slot),
 		/** order[i] is the old index of the new area i. */
 		order: items.map((item) => item.index)
+	}
+}
+
+/** The row or column of cells along one side: in the area, or just out of it. */
+function sideStrip(area: Area, side: Side, outside: boolean): Area {
+	switch (side) {
+		case 'left':
+			return { col: outside ? area.col - 1 : area.col, row: area.row, cols: 1, rows: area.rows }
+		case 'right':
+			return {
+				col: outside ? area.col + area.cols : area.col + area.cols - 1,
+				row: area.row,
+				cols: 1,
+				rows: area.rows
+			}
+		case 'top':
+			return { col: area.col, row: outside ? area.row - 1 : area.row, cols: area.cols, rows: 1 }
+		case 'bottom':
+			return {
+				col: area.col,
+				row: outside ? area.row + area.rows : area.row + area.rows - 1,
+				cols: area.cols,
+				rows: 1
+			}
+	}
+}
+
+/** The parts of an area out of a cut, as rectangles. */
+function subtract(area: Area, cut: Area): Area[] {
+	if (!intersects(area, cut)) return [area]
+	const pieces: Area[] = []
+	const areaBottom = area.row + area.rows
+	const cutBottom = cut.row + cut.rows
+	if (cut.row > area.row)
+		pieces.push({ col: area.col, row: area.row, cols: area.cols, rows: cut.row - area.row })
+	if (areaBottom > cutBottom)
+		pieces.push({ col: area.col, row: cutBottom, cols: area.cols, rows: areaBottom - cutBottom })
+	const row = Math.max(area.row, cut.row)
+	const rows = Math.min(areaBottom, cutBottom) - row
+	const areaRight = area.col + area.cols
+	const cutRight = cut.col + cut.cols
+	if (cut.col > area.col) pieces.push({ col: area.col, row, cols: cut.col - area.col, rows })
+	if (areaRight > cutRight) pieces.push({ col: cutRight, row, cols: areaRight - cutRight, rows })
+	return pieces
+}
+
+/**
+ * True when the area can grow (delta 1) or shrink (delta -1) by one cell on this side.
+ * It grows in the grid only, and it keeps one cell at least.
+ */
+export function canResizeSide(
+	areas: Area[],
+	index: number,
+	side: Side,
+	delta: 1 | -1,
+	gridColumns: number,
+	gridRows: number
+): boolean {
+	const area = areas[index]
+	if (!area) return false
+	if (delta < 0) return side === 'left' || side === 'right' ? area.cols > 1 : area.rows > 1
+	const strip = sideStrip(area, side, true)
+	return (
+		strip.col >= 0 &&
+		strip.row >= 0 &&
+		strip.col + strip.cols <= gridColumns &&
+		strip.row + strip.rows <= gridRows
+	)
+}
+
+/**
+ * Grows (delta 1) or shrinks (delta -1) an area by one cell on one side.
+ * - Grow: the area takes the next row or column, on its own width or height. An area that it
+ *   cuts keeps the rest of its cells, as rectangles; its image goes to the largest one.
+ *   An area that it covers fully goes away.
+ * - Shrink: the area frees its row or column on this side. The freed cells become 1x1 areas.
+ *
+ * Returns the areas in reading order, the old index of each new area (-1 for a new, empty
+ * area), and the new index of the area. Returns null when the change is not possible.
+ */
+export function resizeSide(
+	areas: Area[],
+	index: number,
+	side: Side,
+	delta: 1 | -1,
+	gridColumns: number,
+	gridRows: number
+): { areas: Area[]; origin: number[]; index: number } | null {
+	if (!canResizeSide(areas, index, side, delta, gridColumns, gridRows)) return null
+	const area = areas[index]
+	const items: { area: Area; origin: number }[] = []
+	if (delta > 0) {
+		const strip = sideStrip(area, side, true)
+		const col = Math.min(area.col, strip.col)
+		const row = Math.min(area.row, strip.row)
+		const grown = {
+			col,
+			row,
+			cols: Math.max(area.col + area.cols, strip.col + strip.cols) - col,
+			rows: Math.max(area.row + area.rows, strip.row + strip.rows) - row
+		}
+		areas.forEach((other, i) => {
+			if (i === index) {
+				items.push({ area: grown, origin: i })
+				return
+			}
+			const pieces = subtract(other, strip)
+			const size = (piece: Area) => piece.cols * piece.rows
+			const keep = pieces.reduce(
+				(best, piece, k) => (size(piece) > size(pieces[best]) ? k : best),
+				0
+			)
+			pieces.forEach((piece, k) => items.push({ area: piece, origin: k === keep ? i : -1 }))
+		})
+	} else {
+		const strip = sideStrip(area, side, false)
+		areas.forEach((other, i) =>
+			items.push({ area: i === index ? subtract(area, strip)[0] : other, origin: i })
+		)
+		for (const cell of singleAreas(strip.cols, strip.rows)) {
+			items.push({
+				area: { ...cell, col: cell.col + strip.col, row: cell.row + strip.row },
+				origin: -1
+			})
+		}
+	}
+	items.sort((a, b) => a.area.row - b.area.row || a.area.col - b.area.col)
+	return {
+		areas: items.map((item) => item.area),
+		origin: items.map((item) => item.origin),
+		index: items.findIndex((item) => item.origin === index)
 	}
 }

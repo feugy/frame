@@ -1,12 +1,12 @@
 import { SvelteMap } from 'svelte/reactivity'
 import {
 	areaAt,
-	mergeAreas,
+	canResizeSide,
 	mirrorLayout,
 	remapSlots,
-	resizeArea,
 	resizeAreas,
-	splitArea
+	resizeSide,
+	type Side
 } from '../grid'
 import {
 	clampCrop,
@@ -29,7 +29,6 @@ import {
 	MAX_IMAGES,
 	normalizeAngle,
 	type Project,
-	singleAreas,
 	type StyleKey,
 	type Template
 } from '../project'
@@ -302,23 +301,28 @@ export class Editor {
 		if (mode === 'image') this.selectedArea = null
 	}
 
-	/** Number of cells of an area. It grows or shrinks from its first cell (top left). */
-	setSpan(index: number, cols: number, rows: number) {
-		const { columns, rows: gridRows, areas } = this.doc.layout
-		this.setAreas(resizeArea(areas, index, cols, rows, columns, gridRows))
+	/** True when the area can grow (delta 1) or shrink (delta -1) by one cell on this side. */
+	canResizeSide(index: number, side: Side, delta: 1 | -1) {
+		const { areas, columns, rows } = this.doc.layout
+		return canResizeSide(areas, index, side, delta, columns, rows)
 	}
 
-	merge(selection: Area) {
-		this.setAreas(mergeAreas(this.doc.layout.areas, selection))
-	}
-
-	split(index: number) {
-		this.setAreas(splitArea(this.doc.layout.areas, index))
-	}
-
-	splitAll() {
-		const { columns, rows } = this.doc.layout
-		this.setAreas(singleAreas(columns, rows))
+	/**
+	 * Grows or shrinks an area by one cell on one side. Each image stays with its area.
+	 * The area stays selected.
+	 */
+	resizeSide(index: number, side: Side, delta: 1 | -1) {
+		const layout = this.doc.layout
+		const result = resizeSide(layout.areas, index, side, delta, layout.columns, layout.rows)
+		if (!result) return
+		const slots = this.doc.slots
+		const selected = this.selected === null ? -1 : result.origin.indexOf(this.selected)
+		this.doc.slots = result.origin.map((origin) => (origin >= 0 && slots[origin]) || emptySlot())
+		layout.areas = result.areas
+		this.reclamp()
+		this.selected = selected >= 0 ? selected : null
+		this.selectedArea = result.index
+		this.commit()
 	}
 
 	// Templates -------------------------------------------------------------

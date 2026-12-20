@@ -78,7 +78,7 @@
 		<GroupTitle
 			icon={Grid3x3}
 			title="Grille"
-			help="Glissez d'une case à une autre, sur l'aperçu, pour les fusionner."
+			help="Cliquez sur un emplacement de l'aperçu. Les flèches sur ses côtés l'étendent ou le réduisent d'une case dans cette direction."
 		/>
 		<div class="flex flex-col gap-3">
 			<div class="flex items-center justify-between gap-2 text-sm">

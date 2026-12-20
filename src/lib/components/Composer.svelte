@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { ImagePlus, Move } from '@lucide/svelte'
-	import { areaAt, expandSelection, rectBetween } from '#lib/grid.ts'
+	import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus, Move } from '@lucide/svelte'
+	import type { Side } from '#lib/grid.ts'
 	import { areaRects, canvasSize, type Rect } from '#lib/layout.ts'
 	import { renderComposition } from '#lib/render.ts'
 	import { BASE_SIZE, type Project, singleAreas } from '#lib/project.ts'
@@ -204,6 +204,14 @@
 		// Image mode: a click outside the images clears the selection.
 		if (!layoutMode && event.button === 0 && !(event.target as HTMLElement).closest('[data-slot]'))
 			editor.selected = null
+		// Layout mode: a click out of the areas and of their buttons clears the selection.
+		if (
+			layoutMode &&
+			event.button === 0 &&
+			!globalGesture(event) &&
+			!(event.target as HTMLElement).closest('[data-area], [data-side]')
+		)
+			editor.selectedArea = null
 		if (event.button !== 0 || !globalGesture(event)) return
 		event.preventDefault()
 		;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -268,62 +276,65 @@
 		return () => node.removeEventListener('wheel', handler)
 	}
 
-	// Layout mode: drag to merge, click to split --------------------------------------
+	// Layout mode: select an area, then grow or shrink it with the buttons on its sides ---
 
-	let selection = $state<{
-		start: { col: number; row: number }
-		end: { col: number; row: number }
-	} | null>(null)
-	const selected = $derived(
-		selection ? expandSelection(layout.areas, rectBetween(selection.start, selection.end)) : null
+	const SIDES: {
+		side: Side
+		/** Position on the area edge, from 0 to 1. */
+		at: [number, number]
+		/** Direction out of the area. */
+		out: [number, number]
+		/** The pair of buttons: grow (out of the area), then shrink (into the area). */
+		grow: { icon: typeof ArrowUp; label: string }
+		shrink: { icon: typeof ArrowUp; label: string }
+		/** True when the grow button comes first (top and left sides). */
+		growFirst: boolean
+		vertical: boolean
+	}[] = [
+		{
+			side: 'top',
+			at: [0.5, 0],
+			out: [0, -1],
+			grow: { icon: ArrowUp, label: 'Étendre vers le haut' },
+			shrink: { icon: ArrowDown, label: 'Réduire par le haut' },
+			growFirst: true,
+			vertical: true
+		},
+		{
+			side: 'right',
+			at: [1, 0.5],
+			out: [1, 0],
+			grow: { icon: ArrowRight, label: 'Étendre vers la droite' },
+			shrink: { icon: ArrowLeft, label: 'Réduire par la droite' },
+			growFirst: false,
+			vertical: false
+		},
+		{
+			side: 'bottom',
+			at: [0.5, 1],
+			out: [0, 1],
+			grow: { icon: ArrowDown, label: 'Étendre vers le bas' },
+			shrink: { icon: ArrowUp, label: 'Réduire par le bas' },
+			growFirst: false,
+			vertical: true
+		},
+		{
+			side: 'left',
+			at: [0, 0.5],
+			out: [-1, 0],
+			grow: { icon: ArrowLeft, label: 'Étendre vers la gauche' },
+			shrink: { icon: ArrowRight, label: 'Réduire par la gauche' },
+			growFirst: true,
+			vertical: false
+		}
+	]
+
+	const selectedAreaRect = $derived(
+		layoutMode && editor.selectedArea !== null ? rects[editor.selectedArea] : undefined
 	)
-	const selectedRect = $derived(selected ? areaRects({ ...layout, areas: [selected] })[0] : null)
 
-	function cellAt(x: number, y: number) {
-		const element = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-cell]')
-		if (!element) return null
-		const [col, row] = element.dataset.cell!.split(',').map(Number)
-		return { col, row }
-	}
-
-	function oncelldown(event: PointerEvent, col: number, row: number) {
-		// Option or Space: the wrapper moves the whole grid.
-		if (event.button !== 0 || globalGesture(event)) return
-		event.stopPropagation()
-		;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-		selection = { start: { col, row }, end: { col, row } }
-	}
-
-	function oncellmove(event: PointerEvent) {
-		if (!selection) return
-		const cell = cellAt(event.clientX, event.clientY)
-		if (cell) selection = { ...selection, end: cell }
-	}
-
-	function oncellup() {
-		if (!selection || !selected) return
-		// Read the derived selection before the reset: it depends on `selection`.
-		const merged = selected
-		const { start, end } = selection
-		selection = null
-		if (start.col === end.col && start.row === end.row) {
-			// A click selects the area: the side panel shows its size.
-			const index = areaAt(layout.areas, start.col, start.row)
-			editor.selectedArea = editor.selectedArea === index ? null : index
-			return
-		}
-		const count = layout.areas.filter(
-			(area) =>
-				area.col >= merged.col &&
-				area.row >= merged.row &&
-				area.col + area.cols <= merged.col + merged.cols &&
-				area.row + area.rows <= merged.row + merged.rows
-		).length
-		if (count > 1) {
-			editor.selectedArea = null
-			editor.merge(merged)
-			editor.selectedArea = areaAt(editor.doc.layout.areas, merged.col, merged.row)
-		}
+	function selectArea(index: number) {
+		editor.selectedArea = editor.selectedArea === index ? null : index
 	}
 
 	// File drop --------------------------------------------------------------
@@ -377,49 +388,99 @@
 
 	<div class="pointer-events-none absolute inset-0" style:transform={gridTransform}>
 		{#if layoutMode}
+			<!-- The cells of the grid, for reference only. -->
 			{#each cells as cell, index (index)}
-				{@const col = index % layout.columns}
-				{@const row = Math.floor(index / layout.columns)}
 				<div
-					data-cell="{col},{row}"
-					title="Cliquer pour sélectionner. Glisser vers une autre case pour fusionner."
-					class={[
-						'pointer-events-auto absolute cursor-crosshair bg-sky-500/5 outline outline-sky-500/30',
-						(spaceDown || gridPan) && 'pointer-events-none'
-					]}
+					class="absolute bg-sky-500/5 outline outline-sky-500/30"
 					style:left={box(cell).left}
 					style:top={box(cell).top}
 					style:width={box(cell).width}
 					style:height={box(cell).height}
-					onpointerdown={(event) => oncelldown(event, col, row)}
-					onpointermove={oncellmove}
-					onpointerup={oncellup}
-					onpointercancel={() => (selection = null)}
-					role="presentation"
 				></div>
 			{/each}
 			{#each rects as rect, index (index)}
+				{@const isSelected = editor.selectedArea === index}
 				<div
+					data-area={index}
+					role="button"
+					tabindex="0"
+					aria-label="Emplacement {index + 1}"
+					aria-pressed={isSelected}
+					title={isSelected ? undefined : 'Cliquer pour modifier la taille de cet emplacement'}
 					class={[
-						'absolute rounded-sm',
-						editor.selectedArea === index
+						'pointer-events-auto absolute cursor-pointer rounded-sm',
+						isSelected
 							? 'border-3 border-sky-600 bg-sky-500/15'
-							: 'border-2 border-dashed border-sky-500'
+							: 'border-2 border-dashed border-sky-500 hover:bg-sky-500/10',
+						(spaceDown || gridPan) && 'pointer-events-none'
 					]}
 					style:left={box(rect).left}
 					style:top={box(rect).top}
 					style:width={box(rect).width}
 					style:height={box(rect).height}
+					onclick={(event) => !event.altKey && selectArea(index)}
+					onkeydown={(event) => {
+						if (event.key === 'Enter' || event.key === ' ') {
+							event.preventDefault()
+							selectArea(index)
+						}
+					}}
 				></div>
 			{/each}
-			{#if selectedRect}
-				<div
-					class="absolute rounded-sm border-3 border-amber-500 bg-amber-400/25"
-					style:left={box(selectedRect).left}
-					style:top={box(selectedRect).top}
-					style:width={box(selectedRect).width}
-					style:height={box(selectedRect).height}
-				></div>
+			{#if selectedAreaRect && editor.selectedArea !== null}
+				{@const index = editor.selectedArea}
+				{@const rect = selectedAreaRect}
+				{#each SIDES as { side, at, out, grow, shrink, growFirst, vertical } (side)}
+					{@const canGrow = editor.canResizeSide(index, side, 1)}
+					{@const canShrink = editor.canResizeSide(index, side, -1)}
+					<!-- Point of the buttons on the edge: the middle of the pair, else the side of the
+					     one button (shrink in the area, grow out of it). -->
+					{@const shift = canGrow && canShrink ? 0 : canShrink ? 0.5 : -0.5}
+					{@const anchor = [50 + out[0] * shift * 100, 50 + out[1] * shift * 100]}
+					{#if canGrow || canShrink}
+						<div
+							data-side={side}
+							class={[
+								'pointer-events-auto absolute z-10 flex overflow-hidden rounded-full bg-white shadow-md ring-1 ring-black/10',
+								vertical
+									? growFirst
+										? 'flex-col'
+										: 'flex-col-reverse'
+									: growFirst
+										? 'flex-row'
+										: 'flex-row-reverse',
+								(spaceDown || gridPan) && 'pointer-events-none'
+							]}
+							style:left="{((rect.x + rect.w * at[0]) / size.width) * 100}%"
+							style:top="{((rect.y + rect.h * at[1]) / size.height) * 100}%"
+							style:transform-origin="{anchor[0]}% {anchor[1]}%"
+							style:transform="translate(-{anchor[0]}%, -{anchor[1]}%) scale({1 / layout.zoom})"
+						>
+							{#if canGrow}
+								<button
+									type="button"
+									class="flex size-7 items-center justify-center text-sky-700 hover:bg-sky-50"
+									aria-label={grow.label}
+									title={grow.label}
+									onclick={() => editor.resizeSide(index, side, 1)}
+								>
+									<grow.icon class="size-4" strokeWidth={2.5} />
+								</button>
+							{/if}
+							{#if canShrink}
+								<button
+									type="button"
+									class="flex size-7 items-center justify-center text-sky-700 hover:bg-sky-50"
+									aria-label={shrink.label}
+									title={shrink.label}
+									onclick={() => editor.resizeSide(index, side, -1)}
+								>
+									<shrink.icon class="size-4" strokeWidth={2.5} />
+								</button>
+							{/if}
+						</div>
+					{/if}
+				{/each}
 			{/if}
 		{:else}
 			{#each rects as rect, index (index)}
