@@ -175,7 +175,7 @@
 
 	{#if text}
 		<div class="flex items-center gap-2">
-			<FontPicker value={text.font} onchange={(font) => apply({ font })} />
+			<FontPicker value={text.font} {text} onchange={(font) => apply({ font })} />
 			<div class="w-16 shrink-0">
 				<NumberField
 					label="Taille du texte"
