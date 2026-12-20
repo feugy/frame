@@ -42,69 +42,72 @@
 	}: Props = $props()
 </script>
 
+<!-- One bar of icon buttons; the name of each action is in its tooltip. -->
+{#snippet action(
+	Icon: typeof Expand,
+	label: string,
+	title: string,
+	onclick: () => void,
+	options: { pressed?: boolean; disabled?: boolean } = {}
+)}
+	<button
+		type="button"
+		class={[
+			'flex flex-1 items-center justify-center py-1.5 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent',
+			options.pressed ? 'bg-sky-50 text-sky-700 hover:bg-sky-100' : 'text-neutral-800'
+		]}
+		aria-label={label}
+		aria-pressed={options.pressed}
+		{title}
+		disabled={options.disabled}
+		{onclick}
+	>
+		<Icon class="size-4" />
+	</button>
+{/snippet}
+
 <div class="flex flex-col gap-3">
 	<GroupTitle icon={Wand} title="Transformation" {help} />
-	<div class="grid grid-cols-2 gap-2 text-xs">
-		<button
-			type="button"
-			class="btn"
-			title="Tourner {target} de 90° vers la gauche"
-			onclick={() => onrotate(-90)}
-		>
-			<RotateCcw class="size-4" /> −90°
-		</button>
-		<button
-			type="button"
-			class="btn"
-			title="Tourner {target} de 90° vers la droite"
-			onclick={() => onrotate(90)}
-		>
-			<RotateCw class="size-4" /> +90°
-		</button>
-		<button
-			type="button"
-			class={['btn', flipped?.horizontal && 'btn-on']}
-			aria-pressed={flipped?.horizontal}
-			title="Miroir horizontal : la gauche et la droite changent de place"
-			onclick={() => onflip('horizontal')}
-		>
-			<CaretsToAxisDashedVertical class="size-4" /> Miroir horizontal
-		</button>
-		<button
-			type="button"
-			class={['btn', flipped?.vertical && 'btn-on']}
-			aria-pressed={flipped?.vertical}
-			title="Miroir vertical : le haut et le bas changent de place"
-			onclick={() => onflip('vertical')}
-		>
-			<CaretsToAxisDashedHorizontal class="size-4" /> Miroir vertical
-		</button>
-	</div>
-	<div class="grid grid-cols-3 gap-2 text-xs">
-		<button
-			type="button"
-			class="btn"
-			title="{target[0].toUpperCase()}{target.slice(1)} couvre toute {container}"
-			onclick={oncover}
-		>
-			<Expand class="size-4" /> Couvrir
-		</button>
-		<button
-			type="button"
-			class="btn"
-			title="{target[0].toUpperCase()}{target.slice(1)} est entièrement visible dans {container}"
-			onclick={onfit}
-		>
-			<Shrink class="size-4" /> Ajuster
-		</button>
-		<button
-			type="button"
-			class="btn"
-			title="Remettre {target} au centre, sans changer le zoom"
-			disabled={centered}
-			onclick={oncenter}
-		>
-			<Crosshair class="size-4" /> Centrer
-		</button>
+	<div
+		role="toolbar"
+		aria-label="Transformation"
+		class="flex divide-x divide-neutral-300 overflow-hidden rounded-md border border-neutral-300 bg-white"
+	>
+		{@render action(RotateCcw, '−90°', `Tourner ${target} de 90° vers la gauche`, () =>
+			onrotate(-90)
+		)}
+		{@render action(RotateCw, '+90°', `Tourner ${target} de 90° vers la droite`, () =>
+			onrotate(90)
+		)}
+		{@render action(
+			CaretsToAxisDashedVertical,
+			'Miroir horizontal',
+			'Miroir horizontal : la gauche et la droite changent de place',
+			() => onflip('horizontal'),
+			{ pressed: flipped?.horizontal }
+		)}
+		{@render action(
+			CaretsToAxisDashedHorizontal,
+			'Miroir vertical',
+			'Miroir vertical : le haut et le bas changent de place',
+			() => onflip('vertical'),
+			{ pressed: flipped?.vertical }
+		)}
+		{@render action(Expand, 'Couvrir', `Couvrir : ${target} couvre toute ${container}`, oncover)}
+		{@render action(
+			Shrink,
+			'Ajuster',
+			`Ajuster : ${target} est entièrement visible dans ${container}`,
+			onfit
+		)}
+		{@render action(
+			Crosshair,
+			'Centrer',
+			`Centrer : remettre ${target} au centre, sans changer le zoom`,
+			oncenter,
+			{
+				disabled: centered
+			}
+		)}
 	</div>
 </div>
