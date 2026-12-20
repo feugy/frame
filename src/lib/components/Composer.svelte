@@ -437,6 +437,8 @@
 					     one button (shrink in the area, grow out of it). -->
 					{@const shift = canGrow && canShrink ? 0 : canShrink ? 0.5 : -0.5}
 					{@const anchor = [50 + out[0] * shift * 100, 50 + out[1] * shift * 100]}
+					<!-- A pair sits in the middle of the gap between the area and its neighbour. -->
+					{@const offset = canGrow && canShrink ? layout.gap / 2 : 0}
 					{#if canGrow || canShrink}
 						<div
 							data-side={side}
@@ -451,8 +453,8 @@
 										: 'flex-row-reverse',
 								(spaceDown || gridPan) && 'pointer-events-none'
 							]}
-							style:left="{((rect.x + rect.w * at[0]) / size.width) * 100}%"
-							style:top="{((rect.y + rect.h * at[1]) / size.height) * 100}%"
+							style:left="{((rect.x + rect.w * at[0] + out[0] * offset) / size.width) * 100}%"
+							style:top="{((rect.y + rect.h * at[1] + out[1] * offset) / size.height) * 100}%"
 							style:transform-origin="{anchor[0]}% {anchor[1]}%"
 							style:transform="translate(-{anchor[0]}%, -{anchor[1]}%) scale({1 / layout.zoom})"
 						>
