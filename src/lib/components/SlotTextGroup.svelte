@@ -2,8 +2,11 @@
 	import {
 		Bold,
 		Italic,
+		LetterSpacing,
+		LineHeight,
 		Pilcrow,
 		Plus,
+		ScanText,
 		TextAlignCenter,
 		TextAlignEnd,
 		TextAlignStart,
@@ -21,21 +24,50 @@
 	const text = $derived(editor.doc.slots[index]?.text ?? null)
 	const editing = $derived(editor.editingText === index)
 
-	/** Label, slider, value. */
+	/** Icon (with the label in its tooltip), slider, value. */
 	const ROW =
-		'grid grid-cols-[minmax(0,8.5rem)_minmax(4rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
+		'grid grid-cols-[1.25rem_minmax(4rem,1fr)_4rem] items-center gap-x-2.5 gap-y-3 text-sm'
 
 	/** Step of the size field arrow keys, in pixels. */
 	const SIZE_STEP = 2
 
 	type NumberKey = 'lineHeight' | 'letterSpacing' | 'padding'
-	type Slider = { key: NumberKey; label: string; unit: string; decimals: number }
+	type Slider = {
+		key: NumberKey
+		label: string
+		/** Accessible name of the number field. */
+		field: string
+		icon: typeof Type
+		unit: string
+		decimals: number
+	}
 	const textSliders: Slider[] = [
-		{ key: 'letterSpacing', label: 'Espacement', unit: 'px', decimals: 1 }
+		{
+			key: 'letterSpacing',
+			label: 'Espacement des lettres',
+			field: 'Espacement des lettres',
+			icon: LetterSpacing,
+			unit: 'px',
+			decimals: 1
+		}
 	]
 	const paragraphSliders: Slider[] = [
-		{ key: 'lineHeight', label: 'Interligne', unit: '×', decimals: 2 },
-		{ key: 'padding', label: 'Distance aux bords', unit: 'px', decimals: 0 }
+		{
+			key: 'lineHeight',
+			label: 'Interligne',
+			field: 'Interligne du texte',
+			icon: LineHeight,
+			unit: '×',
+			decimals: 2
+		},
+		{
+			key: 'padding',
+			label: 'Distance aux bords',
+			field: 'Distance aux bords du texte',
+			icon: ScanText,
+			unit: 'px',
+			decimals: 0
+		}
 	]
 
 	const aligns = [
@@ -70,23 +102,27 @@
 
 {#snippet sliders(list: Slider[], current: SlotText)}
 	<div class={ROW}>
-		{#each list as { key, label, unit, decimals } (key)}
+		{#each list as { key, label, field, icon: Icon, unit, decimals } (key)}
 			{@const limits = TEXT_LIMITS[key]}
 			<label class="contents">
-				<span class="text-neutral-700">{label}</span>
+				<span class="flex justify-center text-neutral-500" title={label}>
+					<Icon class="size-4" />
+					<span class="sr-only">{label}</span>
+				</span>
 				<input
 					type="range"
 					min={limits.min}
 					max={limits.max}
 					step={limits.step}
 					value={current[key]}
+					title={label}
 					class="w-full min-w-0 accent-sky-500"
 					oninput={(event) => editor.setText(index, { [key]: Number(event.currentTarget.value) })}
 					onchange={() => editor.commit()}
 				/>
 			</label>
 			<NumberField
-				label="{label} du texte"
+				label={field}
 				{unit}
 				{decimals}
 				step={limits.step}

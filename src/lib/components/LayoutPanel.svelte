@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		Crop,
+		GapHorizontal,
 		Grid3x3,
 		Minus,
 		PaintBucket,
@@ -8,7 +9,6 @@
 		Plus,
 		RectangleVertical,
 		RotateCw,
-		SeparatorVertical,
 		Square,
 		SquarePadding,
 		SquareRoundCorner,
@@ -30,7 +30,7 @@
 
 	/** Style sliders: an icon, with the label in its tooltip. */
 	const sliders: { key: StyleKey; label: string; icon: typeof Square }[] = [
-		{ key: 'gap', label: 'Espacement', icon: SeparatorVertical },
+		{ key: 'gap', label: 'Espacement', icon: GapHorizontal },
 		{ key: 'padding', label: 'Marge', icon: SquarePadding },
 		{ key: 'borderWidth', label: 'Bordure', icon: Square },
 		{ key: 'radius', label: 'Arrondi', icon: SquareRoundCorner }
