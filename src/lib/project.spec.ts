@@ -118,6 +118,7 @@ describe('slot color and text', () => {
 		})
 		expect(slot).not.toHaveProperty('fill')
 		expect(slot.text).toMatchObject({
+			anchor: 'center',
 			content: 'Titre',
 			font: 'sans',
 			size: 240,

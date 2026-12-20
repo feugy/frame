@@ -27,15 +27,37 @@ describe('layoutText', () => {
 		expect(layoutText(text, frame, 1, measure)).toEqual([{ text: 'abc', x: 185, y: 150 }])
 	})
 
-	it('aligns to the top left and to the bottom right, inside the padding', () => {
+	it('places the block at the top left and at the bottom right, inside the padding', () => {
 		const base = { ...defaultText(), content: 'ab\ncd', size: 20, lineHeight: 1, padding: 10 }
-		const topLeft = layoutText({ ...base, align: 'left', valign: 'top' }, frame, 1, measure)
+		const topLeft = layoutText({ ...base, anchor: 'left', valign: 'top' }, frame, 1, measure)
 		expect(topLeft).toEqual([
 			{ text: 'ab', x: 10, y: 20 },
 			{ text: 'cd', x: 10, y: 40 }
 		])
-		const bottomRight = layoutText({ ...base, align: 'right', valign: 'bottom' }, frame, 1, measure)
+		const bottomRight = layoutText(
+			{ ...base, anchor: 'right', valign: 'bottom' },
+			frame,
+			1,
+			measure
+		)
 		expect(bottomRight.at(-1)).toEqual({ text: 'cd', x: 370, y: 280 })
+	})
+
+	it('aligns the lines in the block, and places the block apart from the line alignment', () => {
+		// Lines of 60 px and 20 px: the block is 60 px wide.
+		const base = { ...defaultText(), content: 'abcdef\nab', size: 20, lineHeight: 1, padding: 0 }
+		const leftBlock = { ...base, anchor: 'left' as const }
+		expect(layoutText({ ...leftBlock, align: 'left' }, frame, 1, measure).map((l) => l.x)).toEqual([
+			0, 0
+		])
+		expect(layoutText({ ...leftBlock, align: 'right' }, frame, 1, measure).map((l) => l.x)).toEqual(
+			[0, 40]
+		)
+		expect(
+			layoutText({ ...leftBlock, align: 'center' }, frame, 1, measure).map((l) => l.x)
+		).toEqual([0, 20])
+		const rightBlock = { ...base, anchor: 'right' as const, align: 'left' as const }
+		expect(layoutText(rightBlock, frame, 1, measure).map((l) => l.x)).toEqual([340, 340])
 	})
 
 	it('scales the size and the padding with the output width', () => {

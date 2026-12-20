@@ -51,7 +51,11 @@ export interface SlotText {
 	bold: boolean
 	italic: boolean
 	color: string
+	/** Alignment of the lines in the paragraph. */
 	align: 'left' | 'center' | 'right'
+	/** Horizontal position of the text block in the area. */
+	anchor: 'left' | 'center' | 'right'
+	/** Vertical position of the text block in the area. */
 	valign: 'top' | 'middle' | 'bottom'
 	/** Line height, as a multiple of the font size. */
 	lineHeight: number
@@ -76,6 +80,7 @@ export const defaultText = (): SlotText => ({
 	italic: false,
 	color: '#171717',
 	align: 'center',
+	anchor: 'center',
 	valign: 'middle',
 	lineHeight: 1.2,
 	letterSpacing: 0,
@@ -356,6 +361,7 @@ function sanitizeText(value: unknown): SlotText | null {
 		italic: raw.italic === true,
 		color: typeof raw.color === 'string' && COLOR.test(raw.color) ? raw.color : base.color,
 		align: pick(raw.align, ['left', 'center', 'right'] as const, base.align),
+		anchor: pick(raw.anchor, ['left', 'center', 'right'] as const, base.anchor),
 		valign: pick(raw.valign, ['top', 'middle', 'bottom'] as const, base.valign),
 		lineHeight: limit('lineHeight'),
 		letterSpacing: limit('letterSpacing'),

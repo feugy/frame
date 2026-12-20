@@ -193,7 +193,24 @@
 					icon={PaintBucket}
 					title="Fond"
 					help="Couleur de la case : elle se voit là où la photo ne couvre pas la case, et sous le texte. Sans couleur, la couleur de bordure se voit."
-				/>
+				>
+					{#snippet actions()}
+						{#if slot.fill}
+							<button
+								type="button"
+								class="flex size-6 items-center justify-center rounded-full text-neutral-400 hover:bg-red-50 hover:text-red-700"
+								aria-label="Supprimer la couleur de fond"
+								title="Supprimer la couleur de fond"
+								onclick={() => {
+									editor.setFill(index, null)
+									editor.commit()
+								}}
+							>
+								<Trash2 class="size-4" />
+							</button>
+						{/if}
+					{/snippet}
+				</GroupTitle>
 				<div class="flex items-center gap-2 text-sm text-neutral-700">
 					<input
 						type="color"
@@ -204,17 +221,6 @@
 						onchange={() => editor.commit()}
 					/>
 					<span class="flex-1">{slot.fill ? slot.fill.toUpperCase() : 'Aucune couleur'}</span>
-					<button
-						type="button"
-						class="btn text-xs"
-						disabled={!slot.fill}
-						onclick={() => {
-							editor.setFill(index, null)
-							editor.commit()
-						}}
-					>
-						Aucune
-					</button>
 				</div>
 			</div>
 		{/if}

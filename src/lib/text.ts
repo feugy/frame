@@ -62,7 +62,10 @@ export interface TextLine {
 	y: number
 }
 
-/** Places the lines of a text in a frame: padding, then horizontal and vertical alignment. */
+/**
+ * Places the lines of a text in a frame. The lines align in the text block (`align`), and the
+ * block takes its place in the frame, inside the padding (`anchor` and `valign`).
+ */
 export function layoutText(
 	text: SlotText,
 	frame: Rect,
@@ -78,7 +81,15 @@ export function layoutText(
 	}
 	const lines = wrapText(text.content, Math.max(1, box.w), measure)
 	const lineHeight = text.size * unit * text.lineHeight
+	const widths = lines.map((line) => measure(line))
+	const blockWidth = Math.max(0, ...widths)
 	const height = lines.length * lineHeight
+	const left =
+		text.anchor === 'left'
+			? box.x
+			: text.anchor === 'right'
+				? box.x + box.w - blockWidth
+				: box.x + (box.w - blockWidth) / 2
 	const top =
 		text.valign === 'top'
 			? box.y
@@ -86,13 +97,13 @@ export function layoutText(
 				? box.y + box.h - height
 				: box.y + (box.h - height) / 2
 	return lines.map((line, index) => {
-		const width = measure(line)
+		const width = widths[index]
 		const x =
 			text.align === 'left'
-				? box.x
+				? left
 				: text.align === 'right'
-					? box.x + box.w - width
-					: box.x + (box.w - width) / 2
+					? left + blockWidth - width
+					: left + (blockWidth - width) / 2
 		return { text: line, x, y: top + (index + 0.5) * lineHeight }
 	})
 }

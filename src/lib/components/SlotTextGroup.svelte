@@ -1,8 +1,5 @@
 <script lang="ts">
 	import {
-		AlignVerticalJustifyCenter,
-		AlignVerticalJustifyEnd,
-		AlignVerticalJustifyStart,
 		Bold,
 		Italic,
 		TextAlignCenter,
@@ -39,11 +36,19 @@
 		{ value: 'right', label: 'Aligner à droite', icon: TextAlignEnd }
 	] as const
 
-	const valigns = [
-		{ value: 'top', label: 'En haut', icon: AlignVerticalJustifyStart },
-		{ value: 'middle', label: 'Au milieu', icon: AlignVerticalJustifyCenter },
-		{ value: 'bottom', label: 'En bas', icon: AlignVerticalJustifyEnd }
-	] as const
+	/** Position of the text block: 3 x 3 points, by rows (top, middle, bottom). */
+	const positions = (['top', 'middle', 'bottom'] as const).flatMap((valign) =>
+		(['left', 'center', 'right'] as const).map((anchor) => ({
+			valign,
+			anchor,
+			label:
+				valign === 'middle' && anchor === 'center'
+					? 'Au centre'
+					: `${{ top: 'En haut', middle: 'Au milieu', bottom: 'En bas' }[valign]} ${
+							{ left: 'à gauche', center: 'au centre', right: 'à droite' }[anchor]
+						}`
+		}))
+	)
 
 	/** A change from a button: one undo step. */
 	function apply(change: Partial<SlotText>) {
@@ -56,10 +61,24 @@
 	<GroupTitle
 		icon={Type}
 		title="Texte"
-		help="Le texte s'affiche au-dessus de la photo. Entrée pour aller à la ligne. Les tailles sont en pixels pour une image de 1080 px de large."
-	/>
+		help="Le texte s'affiche au-dessus de la photo. Entrée pour aller à la ligne. « Paragraphe » aligne les lignes entre elles, « Position » place le bloc de texte dans la case. Les tailles sont en pixels pour une image de 1080 px de large."
+	>
+		{#snippet actions()}
+			{#if text}
+				<button
+					type="button"
+					class="flex size-6 items-center justify-center rounded-full text-neutral-400 hover:bg-red-50 hover:text-red-700"
+					aria-label="Supprimer le texte"
+					title="Supprimer le texte"
+					onclick={() => editor.removeText(index)}
+				>
+					<Trash2 class="size-4" />
+				</button>
+			{/if}
+		{/snippet}
+	</GroupTitle>
 	<textarea
-		rows="3"
+		rows="2"
 		maxlength={TEXT_LIMITS.content}
 		placeholder="Ajouter un texte…"
 		aria-label="Texte de la case"
@@ -91,57 +110,76 @@
 			/>
 		</div>
 
-		<!-- Three groups on one line: style, horizontal alignment, vertical alignment. -->
-		<div class="flex items-center justify-between gap-2">
-			<div class="flex gap-0.5">
-				<button
-					type="button"
-					class={['btn px-1.5 py-1', text.bold && 'btn-on']}
-					aria-pressed={text.bold}
-					aria-label="Gras"
-					title="Gras"
-					onclick={() => apply({ bold: !text.bold })}
-				>
-					<Bold class="size-4" />
-				</button>
-				<button
-					type="button"
-					class={['btn px-1.5 py-1', text.italic && 'btn-on']}
-					aria-pressed={text.italic}
-					aria-label="Italique"
-					title="Italique"
-					onclick={() => apply({ italic: !text.italic })}
-				>
-					<Italic class="size-4" />
-				</button>
+		<div class="flex items-start justify-between gap-3">
+			<div class="flex flex-col gap-1.5">
+				<span class="text-xs text-neutral-500">Paragraphe</span>
+				<div class="flex gap-2">
+					<div class="flex gap-0.5">
+						<button
+							type="button"
+							class={['btn px-1.5 py-1', text.bold && 'btn-on']}
+							aria-pressed={text.bold}
+							aria-label="Gras"
+							title="Gras"
+							onclick={() => apply({ bold: !text.bold })}
+						>
+							<Bold class="size-4" />
+						</button>
+						<button
+							type="button"
+							class={['btn px-1.5 py-1', text.italic && 'btn-on']}
+							aria-pressed={text.italic}
+							aria-label="Italique"
+							title="Italique"
+							onclick={() => apply({ italic: !text.italic })}
+						>
+							<Italic class="size-4" />
+						</button>
+					</div>
+					<div class="flex gap-0.5">
+						{#each aligns as { value, label, icon: Icon } (value)}
+							<button
+								type="button"
+								class={['btn px-1.5 py-1', text.align === value && 'btn-on']}
+								aria-pressed={text.align === value}
+								aria-label={label}
+								title={label}
+								onclick={() => apply({ align: value })}
+							>
+								<Icon class="size-4" />
+							</button>
+						{/each}
+					</div>
+				</div>
 			</div>
-			<div class="flex gap-0.5">
-				{#each aligns as { value, label, icon: Icon } (value)}
-					<button
-						type="button"
-						class={['btn px-1.5 py-1', text.align === value && 'btn-on']}
-						aria-pressed={text.align === value}
-						aria-label={label}
-						title={label}
-						onclick={() => apply({ align: value })}
-					>
-						<Icon class="size-4" />
-					</button>
-				{/each}
-			</div>
-			<div class="flex gap-0.5">
-				{#each valigns as { value, label, icon: Icon } (value)}
-					<button
-						type="button"
-						class={['btn px-1.5 py-1', text.valign === value && 'btn-on']}
-						aria-pressed={text.valign === value}
-						aria-label={label}
-						title={label}
-						onclick={() => apply({ valign: value })}
-					>
-						<Icon class="size-4" />
-					</button>
-				{/each}
+			<div class="flex flex-col items-center gap-1.5">
+				<span class="text-xs text-neutral-500">Position</span>
+				<div
+					class="grid grid-cols-3 gap-0.5 rounded-md border border-neutral-300 bg-white p-0.5"
+					role="group"
+					aria-label="Position du texte dans la case"
+				>
+					{#each positions as { valign, anchor, label } (label)}
+						{@const active = text.valign === valign && text.anchor === anchor}
+						<button
+							type="button"
+							class="group/point flex size-5 items-center justify-center rounded-sm hover:bg-sky-50"
+							aria-pressed={active}
+							aria-label={label}
+							title={label}
+							onclick={() => apply({ valign, anchor })}
+						>
+							<span
+								class={[
+									'rounded-full',
+									active
+										? 'size-2.5 bg-sky-500'
+										: 'size-1.5 bg-neutral-300 group-hover/point:bg-sky-400'
+								]}
+							></span>
+						</button>
+					{/each}
+				</div>
 			</div>
 		</div>
 
@@ -175,13 +213,5 @@
 				/>
 			{/each}
 		</div>
-
-		<button
-			type="button"
-			class="btn self-start text-xs hover:border-red-300 hover:bg-red-50 hover:text-red-700"
-			onclick={() => editor.removeText(index)}
-		>
-			<Trash2 class="size-4" /> Supprimer le texte
-		</button>
 	{/if}
 </div>
