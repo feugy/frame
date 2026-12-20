@@ -12,6 +12,8 @@ export interface RenderOptions {
 	ghostSlot?: number | null
 	/** Draw the other slots faded, so that this slot stands out (editor only). */
 	focusSlot?: number | null
+	/** Draw all the slots faded, except `focusSlot` (editor layout mode). */
+	fadeAll?: boolean
 }
 
 /** Opacity of the slots that are not in focus. */
@@ -74,7 +76,8 @@ export function renderComposition(
 	project.slots.forEach((slot, index) => {
 		const rect = rects[index]
 		if (!rect) return
-		const alpha = focus === null || focus === index ? 1 : FADED
+		const faded = focus === null ? !!options.fadeAll : focus !== index
+		const alpha = faded ? FADED : 1
 		const asset = slot.imageId ? assets.get(slot.imageId) : undefined
 		const image = slot.imageId ? images.get(slot.imageId) : undefined
 

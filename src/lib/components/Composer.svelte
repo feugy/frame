@@ -48,7 +48,9 @@
 		const images = new Map(editor.images)
 		const ghost = ghostSlot
 		// Image mode: the selected image stands out, the others fade.
-		const focus = editor.mode === 'image' ? editor.selected : null
+		// Layout mode: all the images fade, except the image of the selected area.
+		const focus = editor.mode === 'image' ? editor.selected : editor.selectedArea
+		const fadeAll = editor.mode === 'layout'
 		if (!canvas || !width) return
 		const pixels = Math.round(width * (window.devicePixelRatio || 1))
 		const target = canvasSize(project.layout, pixels)
@@ -64,7 +66,8 @@
 					width: target.width,
 					placeholders: true,
 					ghostSlot: ghost,
-					focusSlot: focus
+					focusSlot: focus,
+					fadeAll
 				})
 		})
 		return () => cancelAnimationFrame(frame)
