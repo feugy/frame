@@ -3,12 +3,15 @@
 		Crop,
 		Grid3x3,
 		Minus,
-		Palette,
 		PaintBucket,
+		Palette,
 		Plus,
 		RectangleVertical,
 		RotateCw,
+		SeparatorVertical,
 		Square,
+		SquarePadding,
+		SquareRoundCorner,
 		ZoomIn
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
@@ -24,15 +27,13 @@
 	/** Icon, slider, value. */
 	const ICON_ROW =
 		'grid grid-cols-[1.25rem_minmax(5rem,1fr)_4rem] items-center gap-x-2.5 gap-y-3 text-sm'
-	/** Label (as wide as the longest one), slider, value. */
-	const LABEL_ROW =
-		'grid grid-cols-[auto_minmax(5rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
 
-	const sliders: { key: StyleKey; label: string }[] = [
-		{ key: 'gap', label: 'Espacement' },
-		{ key: 'padding', label: 'Marge' },
-		{ key: 'borderWidth', label: 'Bordure' },
-		{ key: 'radius', label: 'Arrondi' }
+	/** Style sliders: an icon, with the label in its tooltip. */
+	const sliders: { key: StyleKey; label: string; icon: typeof Square }[] = [
+		{ key: 'gap', label: 'Espacement', icon: SeparatorVertical },
+		{ key: 'padding', label: 'Marge', icon: SquarePadding },
+		{ key: 'borderWidth', label: 'Bordure', icon: Square },
+		{ key: 'radius', label: 'Arrondi', icon: SquareRoundCorner }
 	]
 
 	const colors = [
@@ -197,17 +198,21 @@
 			title="Style"
 			help="Valeurs en pixels pour une image de 1080 px de large. À l'export, elles suivent la taille choisie."
 		/>
-		<div class={LABEL_ROW}>
-			{#each sliders as { key, label } (key)}
+		<div class={ICON_ROW}>
+			{#each sliders as { key, label, icon: Icon } (key)}
 				{@const limits = LAYOUT_LIMITS[key]}
 				<label class="contents">
-					<span class="text-neutral-700">{label}</span>
+					<span class="flex justify-center text-neutral-500" title={label}>
+						<Icon class="size-4" />
+						<span class="sr-only">{label}</span>
+					</span>
 					<input
 						type="range"
 						min={limits.min}
 						max={limits.max}
 						step={limits.step}
 						value={layout[key]}
+						title={label}
 						class="w-full min-w-0 accent-sky-500"
 						oninput={(event) => editor.setLayout(key, Number(event.currentTarget.value))}
 						onchange={() => editor.commit()}
