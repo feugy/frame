@@ -2,6 +2,10 @@
 	import {
 		Bold,
 		Italic,
+		Minus,
+		Pencil,
+		Pilcrow,
+		Plus,
 		TextAlignCenter,
 		TextAlignEnd,
 		TextAlignStart,
@@ -13,20 +17,26 @@
 	import GroupTitle from './GroupTitle.svelte'
 	import NumberField from './NumberField.svelte'
 
-	/** The text of an area: content, font, alignments and spacing. */
+	/** The "Texte" and "Paragraphe" groups of an area. The text itself edits on the composition. */
 	let { editor, index }: { editor: Editor; index: number } = $props()
 
 	const text = $derived(editor.doc.slots[index]?.text ?? null)
+	const editing = $derived(editor.editingText === index)
 
 	/** Label, slider, value. */
 	const ROW =
 		'grid grid-cols-[minmax(0,8.5rem)_minmax(4rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
 
-	type NumberKey = 'size' | 'lineHeight' | 'letterSpacing' | 'padding'
-	const sliders: { key: NumberKey; label: string; unit: string; decimals: number }[] = [
-		{ key: 'size', label: 'Taille', unit: 'px', decimals: 0 },
-		{ key: 'lineHeight', label: 'Interlignage', unit: '×', decimals: 2 },
-		{ key: 'letterSpacing', label: 'Espacement', unit: 'px', decimals: 1 },
+	/** Step of the size buttons, in pixels. */
+	const SIZE_STEP = 2
+
+	type NumberKey = 'lineHeight' | 'letterSpacing' | 'padding'
+	type Slider = { key: NumberKey; label: string; unit: string; decimals: number }
+	const textSliders: Slider[] = [
+		{ key: 'letterSpacing', label: 'Espacement', unit: 'px', decimals: 1 }
+	]
+	const paragraphSliders: Slider[] = [
+		{ key: 'lineHeight', label: 'Interligne', unit: '×', decimals: 2 },
 		{ key: 'padding', label: 'Distance aux bords', unit: 'px', decimals: 0 }
 	]
 
@@ -55,13 +65,55 @@
 		editor.setText(index, change)
 		editor.commit()
 	}
+
+	function resize(delta: number) {
+		if (!text) return
+		const { min, max } = TEXT_LIMITS.size
+		apply({ size: Math.min(max, Math.max(min, text.size + delta)) })
+	}
+
+	/** The pointer down on the button would end the edition (blur): keep the focus in the text. */
+	const keepFocus = (event: PointerEvent) => editing && event.preventDefault()
 </script>
+
+{#snippet sliders(list: Slider[], current: SlotText)}
+	<div class={ROW}>
+		{#each list as { key, label, unit, decimals } (key)}
+			{@const limits = TEXT_LIMITS[key]}
+			<label class="contents">
+				<span class="text-neutral-700">{label}</span>
+				<input
+					type="range"
+					min={limits.min}
+					max={limits.max}
+					step={limits.step}
+					value={current[key]}
+					class="w-full min-w-0 accent-sky-500"
+					oninput={(event) => editor.setText(index, { [key]: Number(event.currentTarget.value) })}
+					onchange={() => editor.commit()}
+				/>
+			</label>
+			<NumberField
+				label="{label} du texte"
+				{unit}
+				{decimals}
+				step={limits.step}
+				shiftStep={limits.step * 10}
+				value={current[key]}
+				min={limits.min}
+				max={limits.max}
+				oninput={(value) => editor.setText(index, { [key]: value })}
+				oncommit={() => editor.commit()}
+			/>
+		{/each}
+	</div>
+{/snippet}
 
 <div class="flex flex-col gap-3">
 	<GroupTitle
 		icon={Type}
 		title="Texte"
-		help="Le texte s'affiche au-dessus de la photo. Entrée pour aller à la ligne. « Paragraphe » aligne les lignes entre elles, « Position » place le bloc de texte dans la case. Les tailles sont en pixels pour une image de 1080 px de large."
+		help="Le texte s'écrit directement sur la case : « Ajouter un texte », ou double-clic sur la case. Entrée pour aller à la ligne, Échap pour terminer. Les tailles sont en pixels pour une image de 1080 px de large."
 	>
 		{#snippet actions()}
 			{#if text}
@@ -77,15 +129,19 @@
 			{/if}
 		{/snippet}
 	</GroupTitle>
-	<textarea
-		rows="2"
-		maxlength={TEXT_LIMITS.content}
-		placeholder="Ajouter un texte…"
-		aria-label="Texte de la case"
-		class="w-full resize-y rounded-md border-neutral-300 text-sm"
-		value={text?.content ?? ''}
-		oninput={(event) => editor.setText(index, { content: event.currentTarget.value })}
-		onchange={() => editor.commit()}></textarea>
+
+	<button
+		type="button"
+		class={['btn self-start text-xs', editing && 'btn-on']}
+		disabled={editing}
+		onclick={() => editor.startTextEdit(index)}
+	>
+		{#if text}
+			<Pencil class="size-4" /> {editing ? 'Texte en cours de saisie' : 'Modifier le texte'}
+		{:else}
+			<Plus class="size-4" /> Ajouter un texte
+		{/if}
+	</button>
 
 	{#if text}
 		<div class="flex items-center gap-2">
@@ -99,119 +155,138 @@
 					<option value={key} style:font-family={font.family}>{font.label}</option>
 				{/each}
 			</select>
-			<input
-				type="color"
-				aria-label="Couleur du texte"
-				title="Couleur du texte"
-				class="size-8 shrink-0 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
-				value={text.color}
-				oninput={(event) => editor.setText(index, { color: event.currentTarget.value })}
-				onchange={() => editor.commit()}
-			/>
-		</div>
-
-		<div class="flex items-start justify-between gap-3">
-			<div class="flex flex-col gap-1.5">
-				<span class="text-xs text-neutral-500">Paragraphe</span>
-				<div class="flex gap-2">
-					<div class="flex gap-0.5">
-						<button
-							type="button"
-							class={['btn px-1.5 py-1', text.bold && 'btn-on']}
-							aria-pressed={text.bold}
-							aria-label="Gras"
-							title="Gras"
-							onclick={() => apply({ bold: !text.bold })}
-						>
-							<Bold class="size-4" />
-						</button>
-						<button
-							type="button"
-							class={['btn px-1.5 py-1', text.italic && 'btn-on']}
-							aria-pressed={text.italic}
-							aria-label="Italique"
-							title="Italique"
-							onclick={() => apply({ italic: !text.italic })}
-						>
-							<Italic class="size-4" />
-						</button>
-					</div>
-					<div class="flex gap-0.5">
-						{#each aligns as { value, label, icon: Icon } (value)}
-							<button
-								type="button"
-								class={['btn px-1.5 py-1', text.align === value && 'btn-on']}
-								aria-pressed={text.align === value}
-								aria-label={label}
-								title={label}
-								onclick={() => apply({ align: value })}
-							>
-								<Icon class="size-4" />
-							</button>
-						{/each}
-					</div>
-				</div>
-			</div>
-			<div class="flex flex-col items-center gap-1.5">
-				<span class="text-xs text-neutral-500">Position</span>
-				<div
-					class="grid grid-cols-3 gap-0.5 rounded-md border border-neutral-300 bg-white p-0.5"
-					role="group"
-					aria-label="Position du texte dans la case"
+			<div class="flex shrink-0 items-center gap-1">
+				<button
+					type="button"
+					class="btn px-1.5 py-1"
+					aria-label="Réduire la taille"
+					title="Réduire la taille ({SIZE_STEP} px)"
+					disabled={text.size <= TEXT_LIMITS.size.min}
+					onpointerdown={keepFocus}
+					onclick={() => resize(-SIZE_STEP)}
 				>
-					{#each positions as { valign, anchor, label } (label)}
-						{@const active = text.valign === valign && text.anchor === anchor}
-						<button
-							type="button"
-							class="group/point flex size-5 items-center justify-center rounded-sm hover:bg-sky-50"
-							aria-pressed={active}
-							aria-label={label}
-							title={label}
-							onclick={() => apply({ valign, anchor })}
-						>
-							<span
-								class={[
-									'rounded-full',
-									active
-										? 'size-2.5 bg-sky-500'
-										: 'size-1.5 bg-neutral-300 group-hover/point:bg-sky-400'
-								]}
-							></span>
-						</button>
-					{/each}
+					<Minus class="size-3.5" />
+				</button>
+				<div class="w-16">
+					<NumberField
+						label="Taille du texte"
+						unit="px"
+						value={text.size}
+						min={TEXT_LIMITS.size.min}
+						max={TEXT_LIMITS.size.max}
+						step={SIZE_STEP}
+						shiftStep={SIZE_STEP * 5}
+						oninput={(size) => editor.setText(index, { size })}
+						oncommit={() => editor.commit()}
+					/>
 				</div>
+				<button
+					type="button"
+					class="btn px-1.5 py-1"
+					aria-label="Augmenter la taille"
+					title="Augmenter la taille ({SIZE_STEP} px)"
+					disabled={text.size >= TEXT_LIMITS.size.max}
+					onpointerdown={keepFocus}
+					onclick={() => resize(SIZE_STEP)}
+				>
+					<Plus class="size-3.5" />
+				</button>
 			</div>
 		</div>
 
-		<div class={ROW}>
-			{#each sliders as { key, label, unit, decimals } (key)}
-				{@const limits = TEXT_LIMITS[key]}
-				<label class="contents">
-					<span class="text-neutral-700">{label}</span>
-					<input
-						type="range"
-						min={limits.min}
-						max={limits.max}
-						step={limits.step}
-						value={text[key]}
-						class="w-full min-w-0 accent-sky-500"
-						oninput={(event) => editor.setText(index, { [key]: Number(event.currentTarget.value) })}
-						onchange={() => editor.commit()}
-					/>
-				</label>
-				<NumberField
-					label="{label} du texte"
-					{unit}
-					{decimals}
-					step={limits.step}
-					shiftStep={limits.step * 10}
-					value={text[key]}
-					min={limits.min}
-					max={limits.max}
-					oninput={(value) => editor.setText(index, { [key]: value })}
-					oncommit={() => editor.commit()}
+		<div class="flex items-center gap-2">
+			<div class="flex gap-0.5">
+				<button
+					type="button"
+					class={['btn px-1.5 py-1', text.bold && 'btn-on']}
+					aria-pressed={text.bold}
+					aria-label="Gras"
+					title="Gras"
+					onpointerdown={keepFocus}
+					onclick={() => apply({ bold: !text.bold })}
+				>
+					<Bold class="size-4" />
+				</button>
+				<button
+					type="button"
+					class={['btn px-1.5 py-1', text.italic && 'btn-on']}
+					aria-pressed={text.italic}
+					aria-label="Italique"
+					title="Italique"
+					onpointerdown={keepFocus}
+					onclick={() => apply({ italic: !text.italic })}
+				>
+					<Italic class="size-4" />
+				</button>
+			</div>
+			<label class="ml-auto flex items-center gap-2 text-sm text-neutral-700">
+				Couleur
+				<input
+					type="color"
+					aria-label="Couleur du texte"
+					class="size-8 shrink-0 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+					value={text.color}
+					oninput={(event) => editor.setText(index, { color: event.currentTarget.value })}
+					onchange={() => editor.commit()}
 				/>
-			{/each}
+			</label>
 		</div>
+
+		{@render sliders(textSliders, text)}
 	{/if}
 </div>
+
+{#if text}
+	<div class="flex flex-col gap-3">
+		<GroupTitle
+			icon={Pilcrow}
+			title="Paragraphe"
+			help="Les boutons d'alignement alignent les lignes entre elles. La grille de points place le bloc de texte dans la case."
+		/>
+		<div class="flex items-center justify-between gap-3">
+			<div class="flex gap-0.5">
+				{#each aligns as { value, label, icon: Icon } (value)}
+					<button
+						type="button"
+						class={['btn px-1.5 py-1', text.align === value && 'btn-on']}
+						aria-pressed={text.align === value}
+						aria-label={label}
+						title={label}
+						onpointerdown={keepFocus}
+						onclick={() => apply({ align: value })}
+					>
+						<Icon class="size-4" />
+					</button>
+				{/each}
+			</div>
+			<div
+				class="grid grid-cols-3 gap-0.5 rounded-md border border-neutral-300 bg-white p-0.5"
+				role="group"
+				aria-label="Position du texte dans la case"
+			>
+				{#each positions as { valign, anchor, label } (label)}
+					{@const active = text.valign === valign && text.anchor === anchor}
+					<button
+						type="button"
+						class="group/point flex size-5 items-center justify-center rounded-sm hover:bg-sky-50"
+						aria-pressed={active}
+						aria-label={label}
+						title={label}
+						onpointerdown={keepFocus}
+						onclick={() => apply({ valign, anchor })}
+					>
+						<span
+							class={[
+								'rounded-full',
+								active
+									? 'size-2.5 bg-sky-500'
+									: 'size-1.5 bg-neutral-300 group-hover/point:bg-sky-400'
+							]}
+						></span>
+					</button>
+				{/each}
+			</div>
+		</div>
+		{@render sliders(paragraphSliders, text)}
+	</div>
+{/if}

@@ -215,7 +215,31 @@ export class Editor {
 		slot.text = { ...(slot.text ?? defaultText()), ...change }
 	}
 
+	/** Slot with its text in edition, on the composition. */
+	editingText = $state<number | null>(null)
+
+	/** Edits the text of a slot on the composition. Without text, it starts an empty one. */
+	startTextEdit(index: number) {
+		const slot = this.doc.slots[index]
+		if (!slot) return
+		if (this.editingText !== null && this.editingText !== index) this.endTextEdit()
+		if (!slot.text) slot.text = defaultText()
+		this.selected = index
+		this.editingText = index
+	}
+
+	/** Ends the text edition: one undo step. An empty text goes away. */
+	endTextEdit() {
+		const index = this.editingText
+		if (index === null) return
+		this.editingText = null
+		const slot = this.doc.slots[index]
+		if (slot?.text && !slot.text.content.trim()) slot.text = null
+		this.commit()
+	}
+
 	removeText(index: number) {
+		if (this.editingText === index) this.editingText = null
 		const slot = this.doc.slots[index]
 		if (!slot?.text) return
 		slot.text = null

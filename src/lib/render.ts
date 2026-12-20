@@ -15,6 +15,8 @@ export interface RenderOptions {
 	focusSlot?: number | null
 	/** Draw all the slots faded, except `focusSlot` (editor layout mode). */
 	fadeAll?: boolean
+	/** Do not draw the text of this slot: the editor shows it in an editable field. */
+	hiddenText?: number | null
 }
 
 /** Opacity of the slots that are not in focus. */
@@ -130,7 +132,7 @@ export function renderComposition(
 			drawImage(ctx, image, slot, asset, frame)
 			ctx.restore()
 		}
-		if (slot.text) drawText(ctx, slot.text, frame, unit)
+		if (slot.text && options.hiddenText !== index) drawText(ctx, slot.text, frame, unit)
 		ctx.restore()
 	})
 
@@ -152,7 +154,7 @@ export function renderComposition(
 		drawImage(ctx, ghostImage, ghostSlot, ghostAsset, frame)
 		ctx.restore()
 		// The text stays over the image while the crop changes.
-		if (ghostSlot.text) drawText(ctx, ghostSlot.text, frame, unit)
+		if (ghostSlot.text && options.hiddenText !== ghost) drawText(ctx, ghostSlot.text, frame, unit)
 		ctx.restore()
 	}
 	ctx.restore()

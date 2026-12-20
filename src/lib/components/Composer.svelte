@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus, Move } from '@lucide/svelte'
 	import type { Side } from '#lib/grid.ts'
-	import { areaRects, canvasSize, type Rect } from '#lib/layout.ts'
+	import { areaRects, canvasSize, innerRect, type Rect } from '#lib/layout.ts'
 	import { renderComposition } from '#lib/render.ts'
 	import { untrack } from 'svelte'
-	import { BASE_SIZE, hasContent, type Project, singleAreas } from '#lib/project.ts'
+	import { BASE_SIZE, FONTS, hasContent, type Project, singleAreas } from '#lib/project.ts'
 	import { textFont } from '#lib/text.ts'
 	import { loadFonts } from '#lib/client/fonts.ts'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
@@ -54,6 +54,30 @@
 		untrack(() => loadFonts($state.snapshot(editor.doc) as Project)).then(() => (fontsVersion += 1))
 	})
 
+	// Text edition ----------------------------------------------------------
+
+	// The edition ends when an other slot gets the selection, or out of image mode.
+	$effect(() => {
+		const index = editor.editingText
+		if (index !== null && (layoutMode || editor.selected !== index))
+			untrack(() => editor.endTextEdit())
+	})
+
+	/** Fills the editable field once (later renders must not move the caret), and focuses it. */
+	function editable(node: HTMLElement) {
+		untrack(() => {
+			const index = editor.editingText
+			node.textContent = (index === null ? '' : doc.slots[index]?.text?.content) ?? ''
+		})
+		node.focus()
+		const range = document.createRange()
+		range.selectNodeContents(node)
+		range.collapse(false)
+		const selection = getSelection()
+		selection?.removeAllRanges()
+		selection?.addRange(range)
+	}
+
 	// Render ---------------------------------------------------------------
 
 	$effect(() => {
@@ -65,6 +89,8 @@
 		// Layout mode: all the images fade, except the image of the selected area.
 		const focus = editor.mode === 'image' ? editor.selected : editor.selectedArea
 		const fadeAll = editor.mode === 'layout'
+		// The text in edition shows in an editable field, not on the canvas.
+		const hiddenText = editor.mode === 'image' ? editor.editingText : null
 		if (!canvas || !width) return
 		const pixels = Math.round(width * (window.devicePixelRatio || 1))
 		const target = canvasSize(project.layout, pixels)
@@ -81,7 +107,8 @@
 					placeholders: true,
 					ghostSlot: ghost,
 					focusSlot: focus,
-					fadeAll
+					fadeAll,
+					hiddenText
 				})
 		})
 		return () => cancelAnimationFrame(frame)
@@ -549,10 +576,11 @@
 					{onpointerup}
 					onpointercancel={onpointerup}
 					ondblclick={() => {
-						if (!slot?.imageId) return
 						// The clicks of a double click do not clear the selection.
 						editor.selected = index
-						editor.fill(index)
+						// A text, or an area without image: edit the text. Else: reset the crop.
+						if (slot?.text || !slot?.imageId) editor.startTextEdit(index)
+						else editor.fill(index)
 					}}
 					onkeydown={(event) => {
 						if (event.key === 'Enter' || event.key === ' ') {
@@ -604,6 +632,54 @@
 					{/if}
 				</div>
 			{/each}
+			{#if editor.editingText !== null && rects[editor.editingText] && doc.slots[editor.editingText]?.text}
+				{@const index = editor.editingText}
+				{@const text = doc.slots[index].text!}
+				{@const frame = innerRect(rects[index], layout)}
+				{@const padding = Math.min(text.padding, frame.w / 2, frame.h / 2) * scale}
+				<!-- The text in edition, on its area: same font, size, color and place as on the canvas. -->
+				<div
+					class={[
+						'pointer-events-none absolute flex',
+						{ left: 'justify-start', center: 'justify-center', right: 'justify-end' }[text.anchor],
+						{ top: 'items-start', middle: 'items-center', bottom: 'items-end' }[text.valign]
+					]}
+					style:left={box(frame).left}
+					style:top={box(frame).top}
+					style:width={box(frame).width}
+					style:height={box(frame).height}
+					style:padding="{padding}px"
+				>
+					{#key index}
+						<div
+							contenteditable="plaintext-only"
+							role="textbox"
+							tabindex="0"
+							aria-multiline="true"
+							aria-label="Texte de la case {index + 1}"
+							class="pointer-events-auto max-w-full min-w-[1ch] cursor-text rounded-sm whitespace-pre-wrap outline-2 outline-offset-4 outline-sky-500 outline-dashed [overflow-wrap:anywhere]"
+							style:font-family={FONTS[text.font].family}
+							style:font-weight={text.bold ? 700 : 400}
+							style:font-style={text.italic ? 'italic' : 'normal'}
+							style:font-size="{text.size * scale}px"
+							style:line-height={text.lineHeight}
+							style:letter-spacing="{text.letterSpacing * scale}px"
+							style:color={text.color}
+							style:text-align={text.align}
+							{@attach editable}
+							oninput={(event) => editor.setText(index, { content: event.currentTarget.innerText })}
+							onblur={() => editor.endTextEdit()}
+							onpointerdown={(event) => event.stopPropagation()}
+							onkeydown={(event) => {
+								if (event.key === 'Escape') {
+									event.stopPropagation()
+									event.currentTarget.blur()
+								}
+							}}
+						></div>
+					{/key}
+				</div>
+			{/if}
 		{/if}
 	</div>
 </div>
