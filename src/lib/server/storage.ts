@@ -2,7 +2,7 @@ import { del, get, list, put } from '@vercel/blob'
 import { mkdir, readdir, readFile, rm, stat, writeFile, rename } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { BLOB_READ_WRITE_TOKEN, FRAME_DATA_DIR, FRAME_STORAGE, VERCEL } from '$app/env/private'
+import { BLOB_STORE_ID, FRAME_DATA_DIR, FRAME_STORAGE, VERCEL } from '$app/env/private'
 
 export interface StoredFile {
 	body: ReadableStream<Uint8Array> | Uint8Array
@@ -87,11 +87,12 @@ class LocalStorage implements Storage {
 
 class BlobStorage implements Storage {
 	readonly mode = 'blob' as const
-	constructor(private readonly token?: string) {}
+	/** The SDK pairs the store id with the short-lived Vercel OIDC token. No static secret is used. */
+	constructor(private readonly storeId?: string) {}
 	async read(key: string, options?: { fresh?: boolean }): Promise<StoredFile | null> {
 		const result = await get(key, {
 			access: 'private',
-			token: this.token,
+			storeId: this.storeId,
 			useCache: !options?.fresh
 		})
 		if (!result || result.statusCode !== 200 || !result.stream) return null
@@ -100,7 +101,7 @@ class BlobStorage implements Storage {
 	async write(key: string, bytes: Uint8Array, contentType: string) {
 		await put(key, Buffer.from(bytes), {
 			access: 'private',
-			token: this.token,
+			storeId: this.storeId,
 			addRandomSuffix: false,
 			allowOverwrite: true,
 			contentType,
@@ -111,7 +112,7 @@ class BlobStorage implements Storage {
 		const entries: StoredEntry[] = []
 		let cursor: string | undefined
 		do {
-			const page = await list({ prefix, cursor, limit: 1000, token: this.token })
+			const page = await list({ prefix, cursor, limit: 1000, storeId: this.storeId })
 			for (const blob of page.blobs)
 				entries.push({ key: blob.pathname, uploadedAt: blob.uploadedAt })
 			cursor = page.hasMore ? page.cursor : undefined
@@ -120,14 +121,14 @@ class BlobStorage implements Storage {
 	}
 	async delete(keys: string[]) {
 		for (let index = 0; index < keys.length; index += 500) {
-			await del(keys.slice(index, index + 500), { token: this.token })
+			await del(keys.slice(index, index + 500), { storeId: this.storeId })
 		}
 	}
 }
 
 export function storageMode(): 'local' | 'blob' {
 	if (FRAME_STORAGE) return FRAME_STORAGE
-	return BLOB_READ_WRITE_TOKEN || VERCEL ? 'blob' : 'local'
+	return BLOB_STORE_ID || VERCEL ? 'blob' : 'local'
 }
 
 let instance: Storage | undefined
@@ -135,7 +136,7 @@ let instance: Storage | undefined
 export function storage(): Storage {
 	instance ??=
 		storageMode() === 'blob'
-			? new BlobStorage(BLOB_READ_WRITE_TOKEN)
+			? new BlobStorage(BLOB_STORE_ID)
 			: new LocalStorage(FRAME_DATA_DIR ?? '.frame-data')
 	return instance
 }

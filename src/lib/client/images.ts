@@ -1,4 +1,4 @@
-import { upload } from '@vercel/blob/client'
+import { uploadPresigned } from '@vercel/blob/client'
 import { imageKey, type ImageAsset } from '../project'
 
 /** Longest side of a stored image. Enough to zoom into a 2160 px export. */
@@ -54,7 +54,7 @@ export async function uploadImage(
 	const id = crypto.randomUUID()
 	const key = imageKey(projectId, id)
 	if (mode === 'blob') {
-		await upload(key, prepared.blob, {
+		await uploadPresigned(key, prepared.blob, {
 			access: 'private',
 			handleUploadUrl: '/api/upload',
 			contentType: 'image/jpeg',

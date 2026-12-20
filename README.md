@@ -26,7 +26,7 @@ pnpm install
 pnpm dev
 ```
 
-Without `BLOB_READ_WRITE_TOKEN`, the app writes data to `.frame-data/`.
+Without `BLOB_STORE_ID`, or with `FRAME_STORAGE=local`, the app writes data to `.frame-data/`.
 
 Other commands:
 
@@ -41,12 +41,13 @@ Other commands:
 
 See `.env.example`.
 
-| Variable                | Purpose                                               |
-| ----------------------- | ----------------------------------------------------- |
-| `BLOB_READ_WRITE_TOKEN` | Vercel Blob token. Enables Blob storage.              |
-| `FRAME_STORAGE`         | Optional. Force `local` or `blob`.                    |
-| `FRAME_DATA_DIR`        | Optional. Local storage directory.                    |
-| `APP_PASSWORD`          | Optional. Password for the app. Use it in production. |
+| Variable                  | Purpose                                               |
+| ------------------------- | ----------------------------------------------------- |
+| `BLOB_STORE_ID`           | Vercel Blob store id. Enables Blob storage (OIDC).    |
+| `BLOB_WEBHOOK_PUBLIC_KEY` | Public key for presigned browser uploads.             |
+| `FRAME_STORAGE`           | Optional. Force `local` or `blob`.                    |
+| `FRAME_DATA_DIR`          | Optional. Local storage directory.                    |
+| `APP_PASSWORD`            | Optional. Password for the app. Use it in production. |
 
 ## Storage layout
 
@@ -58,14 +59,14 @@ projects/<projectId>/images/<imageId>.jpg
 
 The browser decodes each image, applies the EXIF orientation, limits the longest side to 4096 px and encodes it as JPEG. This also removes the metadata (for example GPS data).
 
-In Blob mode, the browser uploads the images directly to Vercel Blob with a client token from `/api/upload`. Thus the size limit of Vercel functions does not apply. The app reads the private blobs through `/api/files/...`.
+In Blob mode, the server authenticates to Vercel Blob with OIDC: the SDK pairs `BLOB_STORE_ID` with the short-lived `VERCEL_OIDC_TOKEN`. No long-lived secret is necessary. The browser uploads the images directly to Vercel Blob with a presigned URL from `/api/upload` (`handleUploadPresigned`). Thus the size limit of Vercel functions does not apply. The app reads the private blobs through `/api/files/...`.
 
 When you save a project, the server deletes the images that the project does not use any more and that are older than 30 minutes.
 
 ## Deploy to Vercel
 
 1. Create a Vercel project from this directory (`vercel link`, or import the Git repository).
-2. In the project, open Storage, create a Blob store with **private** access and connect it to the project. Vercel adds `BLOB_READ_WRITE_TOKEN`.
+2. In the project, open Storage, create a Blob store with **private** access and connect it to the project with OIDC. Vercel adds `BLOB_STORE_ID` and `BLOB_WEBHOOK_PUBLIC_KEY`. Do not add a read-write token.
 3. Add `APP_PASSWORD`.
 4. Deploy (`vercel deploy --prod`, or push to the Git repository).
 

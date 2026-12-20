@@ -3,9 +3,14 @@ import { defineEnvVars } from '@sveltejs/kit/env'
 const optional = (value: string | undefined) => value || undefined
 
 export const variables = defineEnvVars({
-	BLOB_READ_WRITE_TOKEN: {
+	BLOB_STORE_ID: {
 		schema: optional,
-		description: 'Vercel Blob read/write token. When set, projects are stored in Vercel Blob.'
+		description:
+			'Vercel Blob store id. When set, projects are stored in Vercel Blob. The SDK authenticates with the short-lived VERCEL_OIDC_TOKEN.'
+	},
+	BLOB_WEBHOOK_PUBLIC_KEY: {
+		schema: optional,
+		description: 'Vercel Blob public key, required for presigned browser uploads.'
 	},
 	FRAME_STORAGE: {
 		schema: (value) => {
