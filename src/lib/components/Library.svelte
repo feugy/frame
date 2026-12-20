@@ -49,7 +49,7 @@
 		{#if editor.doc.images.length === 0 && editor.uploading === 0}
 			<p class="flex flex-col items-center gap-2 py-4 text-center text-sm text-neutral-500">
 				<Images class="size-8 text-neutral-400" strokeWidth={1.5} />
-				Ajoutez 6 images, ou déposez-les sur la grille.
+				Aucune image. Ajoutez-en avec l'icône en haut à droite, ou glissez des fichiers sur la grille.
 			</p>
 		{:else}
 			<!-- Same cards as the template library: preview, then name. -->
