@@ -17,6 +17,7 @@
 	import { FONTS, type FontKey, type SlotText, TEXT_LIMITS } from '#lib/project.ts'
 	import GroupTitle from './GroupTitle.svelte'
 	import NumberField from './NumberField.svelte'
+	import { TOOLBAR, toolbarButton } from './toolbar.ts'
 
 	/** The "Texte" and "Paragraphe" groups of an area. The text itself edits on the composition. */
 	let { editor, index }: { editor: Editor; index: number } = $props()
@@ -197,10 +198,10 @@
 		</div>
 
 		<div class="flex items-center gap-2">
-			<div class="flex gap-0.5">
+			<div role="toolbar" aria-label="Style du texte" class={TOOLBAR}>
 				<button
 					type="button"
-					class={['btn px-1.5 py-1', text.bold && 'btn-on']}
+					class="{toolbarButton(text.bold)} w-9"
 					aria-pressed={text.bold}
 					aria-label="Gras"
 					title="Gras"
@@ -211,7 +212,7 @@
 				</button>
 				<button
 					type="button"
-					class={['btn px-1.5 py-1', text.italic && 'btn-on']}
+					class="{toolbarButton(text.italic)} w-9"
 					aria-pressed={text.italic}
 					aria-label="Italique"
 					title="Italique"
@@ -246,11 +247,11 @@
 			help="Les boutons d'alignement alignent les lignes entre elles. La grille de points place le bloc de texte dans la case."
 		/>
 		<div class="flex items-center justify-between gap-3">
-			<div class="flex gap-0.5">
+			<div role="toolbar" aria-label="Alignement des lignes" class={TOOLBAR}>
 				{#each aligns as { value, label, icon: Icon } (value)}
 					<button
 						type="button"
-						class={['btn px-1.5 py-1', text.align === value && 'btn-on']}
+						class="{toolbarButton(text.align === value)} w-9"
 						aria-pressed={text.align === value}
 						aria-label={label}
 						title={label}

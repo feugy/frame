@@ -10,6 +10,7 @@
 		Wand
 	} from '@lucide/svelte'
 	import GroupTitle from './GroupTitle.svelte'
+	import { TOOLBAR, toolbarButton } from './toolbar.ts'
 
 	/** The same actions for an image and for the grid. */
 	interface Props {
@@ -52,10 +53,7 @@
 )}
 	<button
 		type="button"
-		class={[
-			'flex flex-1 items-center justify-center py-1.5 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent',
-			options.pressed ? 'bg-sky-50 text-sky-700 hover:bg-sky-100' : 'text-neutral-800'
-		]}
+		class="{toolbarButton(options.pressed)} flex-1"
 		aria-label={label}
 		aria-pressed={options.pressed}
 		{title}
@@ -68,11 +66,7 @@
 
 <div class="flex flex-col gap-3">
 	<GroupTitle icon={Wand} title="Transformation" {help} />
-	<div
-		role="toolbar"
-		aria-label="Transformation"
-		class="flex divide-x divide-neutral-300 overflow-hidden rounded-md border border-neutral-300 bg-white"
-	>
+	<div role="toolbar" aria-label="Transformation" class={TOOLBAR}>
 		{@render action(RotateCcw, '−90°', `Tourner ${target} de 90° vers la gauche`, () =>
 			onrotate(-90)
 		)}
