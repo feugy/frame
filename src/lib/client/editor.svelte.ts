@@ -1,4 +1,4 @@
-import { SvelteMap } from 'svelte/reactivity'
+import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 import {
 	areaAt,
 	canResizeSide,
@@ -73,6 +73,8 @@ export class Editor {
 	/** Image URLs for thumbnails, by image id. */
 	readonly sources = new SvelteMap<string, string>()
 	uploading = $state(0)
+	/** Slots that wait for an image in upload: they show a loader. */
+	readonly pendingSlots = new SvelteSet<number>()
 	saving = $state(false)
 	message = $state<{ kind: 'info' | 'error'; text: string; action?: MessageAction } | null>(null)
 	canUndo = $state(false)
@@ -542,24 +544,33 @@ export class Editor {
 		if (accepted.length > room) {
 			this.notify('error', `Limite de ${MAX_IMAGES} images par projet.`)
 		}
-		const queue = accepted.slice(0, Math.max(0, room))
+		// Each file gets its slot now (the target, then the slots without image), so that the slot
+		// shows a loader during the upload, and two uploads do not take the same slot.
+		const reserved = new Set(this.pendingSlots)
+		const freeSlot = () => {
+			const index = this.doc.slots.findIndex((item, i) => !item.imageId && !reserved.has(i))
+			return index >= 0 ? index : null
+		}
+		const queue = accepted.slice(0, Math.max(0, room)).map((file, index) => {
+			const slot = index === 0 && target !== null && this.doc.slots[target] ? target : freeSlot()
+			if (slot !== null) reserved.add(slot)
+			return { file, slot }
+		})
+		for (const { slot } of queue) if (slot !== null) this.pendingSlots.add(slot)
 		this.uploading += queue.length
-		let next = target
 		const worker = async () => {
-			for (let file = queue.shift(); file; file = queue.shift()) {
-				const wanted = next
-				next = null
+			for (let item = queue.shift(); item; item = queue.shift()) {
 				try {
-					const { asset, blob } = await uploadImage(this.doc.id, file, this.storageMode)
+					const { asset, blob } = await uploadImage(this.doc.id, item.file, this.storageMode)
 					this.doc.images.push(asset)
 					this.loadAsset(asset.id, URL.createObjectURL(blob))
-					const slot = wanted !== null ? wanted : this.doc.slots.findIndex((item) => !item.imageId)
-					if (slot >= 0) this.place(slot, asset.id)
+					if (item.slot !== null && this.doc.slots[item.slot]) this.place(item.slot, asset.id)
 					else this.commit()
 				} catch (cause) {
 					this.notify('error', (cause as Error).message)
 				} finally {
 					this.uploading -= 1
+					if (item.slot !== null) this.pendingSlots.delete(item.slot)
 				}
 			}
 		}

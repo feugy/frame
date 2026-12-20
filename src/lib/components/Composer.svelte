@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus } from '@lucide/svelte'
+	import {
+		ArrowDown,
+		ArrowLeft,
+		ArrowRight,
+		ArrowUp,
+		ImagePlus,
+		LoaderCircle
+	} from '@lucide/svelte'
 	import type { Side } from '#lib/grid.ts'
 	import { areaRects, canvasSize, innerRect, type Rect } from '#lib/layout.ts'
 	import { renderComposition } from '#lib/render.ts'
@@ -491,7 +498,16 @@
 						style:height={hit.height}
 					></div>
 				{/if}
-				{#if !hasContent(slot)}
+				{#if editor.pendingSlots.has(index)}
+					<!-- An image for this slot is in upload. -->
+					<div
+						class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/60 text-xs text-neutral-600"
+						aria-live="polite"
+					>
+						<LoaderCircle class="size-6 animate-spin" />
+						Envoi…
+					</div>
+				{:else if !hasContent(slot)}
 					<!-- Empty area: a click selects it (for a color or a text), the icon adds a photo. -->
 					<div class="flex h-full w-full items-center justify-center">
 						<button
