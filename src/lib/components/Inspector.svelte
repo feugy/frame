@@ -2,7 +2,6 @@
 	import {
 		Crop,
 		FileImage,
-		ImagePlus,
 		PaintBucket,
 		RotateCw,
 		SlidersHorizontal,
@@ -20,13 +19,7 @@
 	import LayoutPanel from './LayoutPanel.svelte'
 	import SlotTextGroup from './SlotTextGroup.svelte'
 
-	interface Props {
-		editor: Editor
-		/** Opens the file picker for a slot. */
-		onpick: (slot: number) => void
-	}
-
-	let { editor, onpick }: Props = $props()
+	let { editor }: { editor: Editor } = $props()
 
 	const doc = $derived(editor.doc)
 	const selected = $derived(editor.selected)
@@ -73,14 +66,7 @@
 				/>
 			</div>
 			{#if !slot.imageId || !asset}
-				<div class="flex items-center gap-2">
-					<span class="min-w-0 flex-1 text-sm text-neutral-500">
-						Pas de photo. Glissez-en une de la liste, ou :
-					</span>
-					<button type="button" class="btn shrink-0 text-xs" onclick={() => onpick(selected)}>
-						<ImagePlus class="size-4" /> Choisir une photo
-					</button>
-				</div>
+				<p class="text-sm text-neutral-500">Cliquez ou glissez une image depuis la liste.</p>
 				<div class="mt-3">{@render fillRow(selected, slot.fill)}</div>
 			{:else}
 				{@const index = selected}
