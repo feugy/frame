@@ -27,9 +27,10 @@ Frame is a web app to make image compositions (grids) for Instagram.
 | Move the selected image | Arrows (Shift: larger steps) |
 | Zoom the selected image | + and -, or the wheel        |
 | Turn the selected image | Option + ← / → (Shift: 0.1°) |
-| Move the grid           | Option or Space + drag       |
-| Zoom the grid           | Option + wheel               |
-| Stop the merge mode     | Escape                       |
+| Move the grid           | Drag (layout mode)           |
+| Zoom the grid           | Wheel or pinch (layout mode) |
+| Turn the grid           | Two fingers (layout mode)    |
+| Clear the selection     | Escape                       |
 
 ## Stack
 

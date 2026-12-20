@@ -108,7 +108,7 @@
 		<GroupTitle
 			icon={Crop}
 			title="Cadrage"
-			help="Zoom et rotation de toute la grille. Les bords de l'image coupent la grille. Sur l'aperçu : ⌥ ou Espace + glisser pour déplacer la grille, ⌥ + molette pour la zoomer. Double-clic sur un curseur pour le remettre à zéro."
+			help="Zoom et rotation de toute la grille. Les bords de l'image coupent la grille. Sur l'aperçu : glissez pour déplacer la grille, molette ou pincement pour la zoomer, deux doigts pour la tourner. Double-clic sur un curseur pour le remettre à zéro."
 		/>
 		<div class="flex flex-col gap-3">
 			<div class={ICON_ROW}>

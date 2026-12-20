@@ -19,8 +19,6 @@
 	let width = $state(0)
 	let ghostSlot = $state<number | null>(null)
 	let fileTarget = $state<number | null>(null)
-	/** Space bar held: drag moves the whole grid. */
-	let spaceDown = $state(false)
 
 	const doc = $derived(editor.doc)
 	const layoutMode = $derived(editor.mode === 'layout')
@@ -99,9 +97,6 @@
 		const sin = Math.sin(angle)
 		return { x: (dx * cos + dy * sin) / layout.zoom, y: (-dx * sin + dy * cos) / layout.zoom }
 	}
-
-	/** Layout mode only: Option or Space + drag moves the whole grid. */
-	const globalGesture = (event: PointerEvent) => layoutMode && (event.altKey || spaceDown)
 
 	function onpointerdown(event: PointerEvent, index: number) {
 		if (event.button !== 0 || drag.active) return
@@ -184,61 +179,103 @@
 		editor.commit()
 	}
 
-	// Global pan: Option or Space + drag ------------------------------------------
+	// Layout mode: drag moves the grid, two fingers zoom and turn it, a click selects an area --
 
-	let gridPan = $state<{
-		pointer: number
-		x: number
-		y: number
-		startX: number
-		startY: number
+	const gridPointers = new Map<number, { x: number; y: number }>()
+	let gridGesture = $state<{
+		start: { x: number; y: number }
+		/** Grid position at the start of the move. */
+		origin: { x: number; y: number }
+		/** Area under the pointer at the start (-1 for none): a click selects it. */
+		area: number
+		moved: boolean
+		pinch?: { distance: number; zoom: number; angle: number; rotation: number }
 	} | null>(null)
 
 	function onwrapperdown(event: PointerEvent) {
-		// Image mode: a click outside the images clears the selection.
-		if (!layoutMode && event.button === 0 && !(event.target as HTMLElement).closest('[data-slot]'))
-			editor.selected = null
-		// Layout mode: a click out of the areas and of their buttons clears the selection.
-		if (
-			layoutMode &&
-			event.button === 0 &&
-			!globalGesture(event) &&
-			!(event.target as HTMLElement).closest('[data-area], [data-side]')
-		)
-			editor.selectedArea = null
-		if (event.button !== 0 || !globalGesture(event)) return
+		if (event.button !== 0) return
+		const target = event.target as HTMLElement
+		if (!layoutMode) {
+			// Image mode: a click outside the images clears the selection.
+			if (!target.closest('[data-slot]')) editor.selected = null
+			return
+		}
+		// The buttons on the sides of the selected area keep their clicks.
+		if (target.closest('[data-side]')) return
 		event.preventDefault()
 		;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-		gridPan = {
-			pointer: event.pointerId,
-			x: event.clientX,
-			y: event.clientY,
-			startX: layout.x,
-			startY: layout.y
+		gridPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+		if (gridPointers.size === 2 && gridGesture) {
+			const [a, b] = [...gridPointers.values()]
+			gridGesture.moved = true
+			gridGesture.pinch = {
+				distance: Math.hypot(a.x - b.x, a.y - b.y),
+				zoom: layout.zoom,
+				angle: angleOf(a, b),
+				rotation: layout.rotation
+			}
+			return
+		}
+		const area = target.closest<HTMLElement>('[data-area]')
+		gridGesture = {
+			start: { x: event.clientX, y: event.clientY },
+			origin: { x: layout.x, y: layout.y },
+			area: area ? Number(area.dataset.area) : -1,
+			moved: false
 		}
 	}
 
 	function onwrappermove(event: PointerEvent) {
-		if (!gridPan || event.pointerId !== gridPan.pointer || !width) return
+		if (!gridGesture || !gridPointers.has(event.pointerId) || !width) return
+		gridPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+		const pinch = gridGesture.pinch
+		if (pinch && gridPointers.size >= 2) {
+			const [a, b] = [...gridPointers.values()]
+			// Two fingers: zoom and turn the grid at the same time.
+			editor.setTransform({
+				zoom: (pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.distance,
+				rotation: pinch.rotation + angleOf(a, b) - pinch.angle
+			})
+			return
+		}
+		const dx = event.clientX - gridGesture.start.x
+		const dy = event.clientY - gridGesture.start.y
+		if (!gridGesture.moved) {
+			// Below a few pixels, the gesture is still a click: the grid does not move.
+			if (Math.hypot(dx, dy) <= CLICK_DISTANCE) return
+			gridGesture.moved = true
+		}
 		const height = (width * size.height) / size.width
 		editor.setTransform({
-			x: gridPan.startX + (event.clientX - gridPan.x) / width,
-			y: gridPan.startY + (event.clientY - gridPan.y) / height
+			x: gridGesture.origin.x + dx / width,
+			y: gridGesture.origin.y + dy / height
 		})
 	}
 
 	function onwrapperup(event: PointerEvent) {
-		if (!gridPan || event.pointerId !== gridPan.pointer) return
-		gridPan = null
-		editor.commit()
+		if (!gridPointers.delete(event.pointerId) || !gridGesture) return
+		if (gridPointers.size > 0) {
+			// One finger stays: it moves the grid from where it is now.
+			const [rest] = [...gridPointers.values()]
+			gridGesture.pinch = undefined
+			gridGesture.start = rest
+			gridGesture.origin = { x: layout.x, y: layout.y }
+			return
+		}
+		if (gridGesture.moved) editor.commit()
+		else if (gridGesture.area >= 0) selectArea(gridGesture.area)
+		else editor.selectedArea = null
+		gridGesture = null
 	}
 
-	const isTyping = (event: KeyboardEvent) => {
-		const target = event.target as HTMLElement
-		return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+	function onwrappercancel(event: PointerEvent) {
+		if (!gridPointers.delete(event.pointerId) || !gridGesture) return
+		gridPointers.clear()
+		if (gridGesture.moved) editor.commit()
+		gridGesture = null
 	}
 
-	// Wheel: image zoom, or global zoom with Option ----------------------------------
+	// Wheel: zoom of the image, or of the grid in layout mode ----------------------------------
 
 	let wheelTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -247,8 +284,7 @@
 			const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
 			const factor = Math.exp(-delta * 0.0015)
 			if (layoutMode) {
-				// Layout mode: Option + wheel zooms the grid.
-				if (!event.altKey) return
+				// Layout mode: the wheel (or a trackpad pinch) zooms the grid.
 				event.preventDefault()
 				editor.setTransform({ zoom: layout.zoom * factor })
 			} else {
@@ -353,24 +389,10 @@
 	}
 </script>
 
-<svelte:window
-	onkeydown={(event) => {
-		if (event.key === ' ' && layoutMode && !isTyping(event)) {
-			event.preventDefault()
-			spaceDown = true
-		}
-	}}
-	onkeyup={(event) => {
-		if (event.key === ' ') spaceDown = false
-	}}
-	onblur={() => (spaceDown = false)}
-/>
-
 <div
 	class={[
 		'relative w-full touch-none overflow-hidden rounded-sm shadow-lg shadow-black/10 select-none',
-		(spaceDown || gridPan) && 'cursor-grab',
-		gridPan && 'cursor-grabbing'
+		layoutMode && (gridGesture?.moved ? 'cursor-grabbing' : 'cursor-grab')
 	]}
 	style:aspect-ratio="{size.width} / {size.height}"
 	bind:clientWidth={width}
@@ -378,7 +400,7 @@
 	onpointerdown={onwrapperdown}
 	onpointermove={onwrappermove}
 	onpointerup={onwrapperup}
-	onpointercancel={onwrapperup}
+	onpointercancel={onwrappercancel}
 	role="presentation"
 >
 	<canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
@@ -403,19 +425,19 @@
 					tabindex="0"
 					aria-label="Emplacement {index + 1}"
 					aria-pressed={isSelected}
-					title={isSelected ? undefined : 'Cliquer pour modifier la taille de cet emplacement'}
+					title={isSelected
+						? undefined
+						: 'Cliquer pour modifier la taille de cet emplacement. Glisser pour déplacer la grille.'}
 					class={[
-						'pointer-events-auto absolute cursor-pointer rounded-sm',
+						'pointer-events-auto absolute rounded-sm',
 						isSelected
 							? 'border-3 border-sky-600 bg-sky-500/15'
-							: 'border-2 border-dashed border-sky-500 hover:bg-sky-500/10',
-						(spaceDown || gridPan) && 'pointer-events-none'
+							: 'border-2 border-dashed border-sky-500 hover:bg-sky-500/10'
 					]}
 					style:left={box(rect).left}
 					style:top={box(rect).top}
 					style:width={box(rect).width}
 					style:height={box(rect).height}
-					onclick={(event) => !event.altKey && selectArea(index)}
 					onkeydown={(event) => {
 						if (event.key === 'Enter' || event.key === ' ') {
 							event.preventDefault()
@@ -447,8 +469,7 @@
 										: 'flex-col-reverse'
 									: growFirst
 										? 'flex-row'
-										: 'flex-row-reverse',
-								(spaceDown || gridPan) && 'pointer-events-none'
+										: 'flex-row-reverse'
 							]}
 							style:left="calc({((rect.x + rect.w * at[0]) / size.width) * 100}% - {out[0] *
 								inset}px)"
@@ -498,8 +519,7 @@
 						'group pointer-events-auto absolute outline-offset-2 transition-[outline-color]',
 						slot?.imageId ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
 						isSelected ? 'outline-2 outline-sky-500' : 'outline-2 outline-transparent',
-						target && 'outline-3 outline-amber-500',
-						(spaceDown || gridPan) && 'pointer-events-none'
+						target && 'outline-3 outline-amber-500'
 					]}
 					style:left={box(rect).left}
 					style:top={box(rect).top}
