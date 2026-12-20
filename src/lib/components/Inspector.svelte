@@ -97,23 +97,28 @@
 	<section>
 		{@render section('Style')}
 		<div class="flex flex-col gap-3">
-			{#each sliders as { key, label } (key)}
-				{@const limits = STYLE_LIMITS[key]}
-				<label class="grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm">
-					<span class="text-neutral-700">{label}</span>
-					<input
-						type="range"
-						min={limits.min}
-						max={limits.max}
-						step={limits.step}
-						value={doc.style[key]}
-						class="accent-sky-500"
-						oninput={(event) => editor.setStyle(key, Number(event.currentTarget.value))}
-						onchange={() => editor.commit()}
-					/>
-					<span class="text-right text-xs text-neutral-500 tabular-nums">{doc.style[key]}</span>
-				</label>
-			{/each}
+			<!-- One grid for all rows: the sliders stay aligned and can shrink. -->
+			<div
+				class="grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_3rem] items-center gap-x-3 gap-y-3 text-sm"
+			>
+				{#each sliders as { key, label } (key)}
+					{@const limits = STYLE_LIMITS[key]}
+					<label class="contents">
+						<span class="text-neutral-700">{label}</span>
+						<input
+							type="range"
+							min={limits.min}
+							max={limits.max}
+							step={limits.step}
+							value={doc.style[key]}
+							class="w-full min-w-0 accent-sky-500"
+							oninput={(event) => editor.setStyle(key, Number(event.currentTarget.value))}
+							onchange={() => editor.commit()}
+						/>
+						<span class="text-right text-xs text-neutral-500 tabular-nums">{doc.style[key]}</span>
+					</label>
+				{/each}
+			</div>
 			<div class="flex gap-4">
 				{#each colors as { key, label } (key)}
 					<label class="flex items-center gap-2 text-sm text-neutral-700">
@@ -143,7 +148,9 @@
 		{:else}
 			{@const index = selected}
 			<div class="flex flex-col gap-3">
-				<label class="grid grid-cols-[7rem_1fr_3rem] items-center gap-2 text-sm">
+				<label
+					class="grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_3rem] items-center gap-x-3 gap-y-3 text-sm"
+				>
 					<span class="text-neutral-700">Zoom</span>
 					<input
 						type="range"
@@ -151,7 +158,7 @@
 						max={Math.log(ZOOM_MAX)}
 						step="0.01"
 						value={Math.log(slot.crop.zoom)}
-						class="accent-sky-500"
+						class="w-full min-w-0 accent-sky-500"
 						oninput={(event) =>
 							editor.setCrop(index, { zoom: Math.exp(Number(event.currentTarget.value)) })}
 						onchange={() => editor.commit()}
