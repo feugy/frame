@@ -151,7 +151,7 @@ describe('sanitizeProject', () => {
 		project.images.push(image(2))
 		project.slots[2] = {
 			imageId: image(2).id,
-			crop: { zoom: 2, x: 0.1, y: -0.1, rotation: 90, flip: true }
+			crop: { zoom: 2, x: 0.1, y: -0.1, rotation: 90, flip: true, flipY: true }
 		}
 		project.layout = {
 			...project.layout,
@@ -258,7 +258,7 @@ describe('free rotation', () => {
 		const angle = (crop.rotation * Math.PI) / 180
 		const u = (dx * Math.cos(angle) + dy * Math.sin(angle)) / place.scale
 		const v = (-dx * Math.sin(angle) + dy * Math.cos(angle)) / place.scale
-		return { u: crop.flip ? -u : u, v }
+		return { u: crop.flip ? -u : u, v: crop.flipY ? -v : v }
 	}
 
 	it('normalizes angles to [-180, 180)', () => {
@@ -283,7 +283,8 @@ describe('free rotation', () => {
 					x: (random() - 0.5) * 4,
 					y: (random() - 0.5) * 4,
 					rotation: normalizeAngle(random() * 360),
-					flip: random() > 0.5
+					flip: random() > 0.5,
+					flipY: random() > 0.5
 				},
 				box
 			)
@@ -333,6 +334,23 @@ describe('free rotation', () => {
 		expect(back.x).toBeCloseTo(start.x)
 		expect(back.y).toBeCloseTo(start.y)
 		expect(back.flip).toBe(false)
+	})
+
+	it('mirrors vertically and keeps the same image point at the frame center', () => {
+		const image = images[1]
+		const start = clampCrop(image, { ...defaultCrop(), zoom: 2, x: -0.1, y: 0.2, rotation: -15 })
+		const mirrored = mirrorCrop(image, start, frame, 'vertical')
+		expect(mirrored.flipY).toBe(true)
+		expect(mirrored.flip).toBe(false)
+		expect(mirrored.rotation).toBe(-15)
+		const before = toImage(image, start, 0.5, 0.5)
+		const after = toImage(image, mirrored, 0.5, 0.5)
+		expect(after.u).toBeCloseTo(before.u)
+		expect(after.v).toBeCloseTo(before.v)
+		const back = mirrorCrop(image, mirrored, frame, 'vertical')
+		expect(back.x).toBeCloseTo(start.x)
+		expect(back.y).toBeCloseTo(start.y)
+		expect(back.flipY).toBe(false)
 	})
 
 	it('keeps 90 degree rotations equal to the previous behavior', () => {

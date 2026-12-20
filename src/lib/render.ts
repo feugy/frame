@@ -36,7 +36,8 @@ function drawImage(
 	const place = placement(asset, slot.crop, frame)
 	ctx.translate(frame.x + place.cx, frame.y + place.cy)
 	ctx.rotate((slot.crop.rotation * Math.PI) / 180)
-	if (slot.crop.flip) ctx.scale(-1, 1)
+	if (slot.crop.flip || slot.crop.flipY)
+		ctx.scale(slot.crop.flip ? -1 : 1, slot.crop.flipY ? -1 : 1)
 	const w = asset.width * place.scale
 	const h = asset.height * place.scale
 	ctx.drawImage(image, -w / 2, -h / 2, w, h)

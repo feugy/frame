@@ -27,8 +27,10 @@ export interface Crop {
 	y: number
 	/** Clockwise rotation of the image around its center, in degrees, in [-180, 180). */
 	rotation: number
-	/** Mirror of the image along its own horizontal axis. */
+	/** Horizontal mirror (left and right change places), in the image axes. */
 	flip: boolean
+	/** Vertical mirror (top and bottom change places), in the image axes. */
+	flipY: boolean
 }
 
 export interface Slot {
@@ -119,7 +121,14 @@ export type StyleKey = 'padding' | 'gap' | 'borderWidth' | 'radius'
 
 export const ZOOM_MAX = 8
 
-export const defaultCrop = (): Crop => ({ zoom: 1, x: 0, y: 0, rotation: 0, flip: false })
+export const defaultCrop = (): Crop => ({
+	zoom: 1,
+	x: 0,
+	y: 0,
+	rotation: 0,
+	flip: false,
+	flipY: false
+})
 
 export const emptySlot = (): Slot => ({ imageId: null, crop: defaultCrop() })
 
@@ -255,7 +264,8 @@ function sanitizeCrop(value: unknown): Crop {
 		x: num(raw.x, 0, -10, 10),
 		y: num(raw.y, 0, -10, 10),
 		rotation: normalizeAngle(num(raw.rotation, 0, -1e6, 1e6)),
-		flip: raw.flip === true
+		flip: raw.flip === true,
+		flipY: raw.flipY === true
 	}
 }
 

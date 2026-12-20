@@ -13,7 +13,7 @@ Frame is a web app to make image compositions (grids) for Instagram.
 - Global rotation, zoom and position of the grid. The image edges cut the grid. "Couvrir" finds the smallest zoom that fills the image.
 - Layout templates: apply a template to a project (a copy), save the current layout as a new template, or overwrite a saved template. Three built-in templates.
 - Drag an image to an other area to swap the images.
-- Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by any angle (slider, field, two fingers, Option + arrows), mirror, fill or fit.
+- Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by any angle (slider, field, two fingers, Option + arrows), horizontal and vertical mirror, fill or fit.
 - Undo and redo.
 - Save a project and open it again later. Projects of version 1 (fixed 3 × 3 grid) open as a 3 × 3 layout.
 - Export as JPEG, PNG or WebP, 1080, 1440 or 2160 px wide. The export panel stays visible under the settings.

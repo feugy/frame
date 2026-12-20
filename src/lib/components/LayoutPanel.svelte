@@ -243,11 +243,13 @@
 				editor.setGridSize(value, layout.rows)
 			)}
 			{@render stepper('Lignes', layout.rows, (value) => editor.setGridSize(layout.columns, value))}
-			<div class="flex flex-col gap-2 rounded-lg bg-neutral-50 p-3">
+			<div class="flex flex-col gap-2">
 				{#if area && selectedArea !== null}
 					{@const index = selectedArea}
-					<p class="flex items-center gap-1.5 text-xs font-medium text-neutral-600">
-						<Combine class="size-3.5" /> Case sélectionnée
+					<p
+						class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-neutral-500 uppercase"
+					>
+						<Combine class="size-4" /> Case sélectionnée
 					</p>
 					{@render span('Largeur', area.cols, canGrow(index, area.cols + 1, area.rows), (value) =>
 						editor.setSpan(index, value, area.rows)

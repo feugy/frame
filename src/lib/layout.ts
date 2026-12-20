@@ -170,10 +170,22 @@ export function rotateCrop(image: Size, crop: Crop, rotation: number, frame: Rec
 	return clampCrop(image, { ...rotated, ...offsetFor(u * ratio, v * ratio, rotated, frame) }, frame)
 }
 
-/** Mirrors the image along its own horizontal axis, and keeps the same visible area (mirrored). */
-export function mirrorCrop(image: Size, crop: Crop, frame: Rect = UNIT): Crop {
+/**
+ * Mirrors the image in its own axes: "horizontal" changes left and right, "vertical" changes top
+ * and bottom. The same image point stays at the frame center, so the visible area is mirrored.
+ */
+export function mirrorCrop(
+	image: Size,
+	crop: Crop,
+	frame: Rect = UNIT,
+	axis: 'horizontal' | 'vertical' = 'horizontal'
+): Crop {
 	const { u, v } = frameCenterInImage(crop, frame)
-	return clampCrop(image, { ...crop, flip: !crop.flip, ...offsetFor(-u, v, crop, frame) }, frame)
+	const mirrored =
+		axis === 'horizontal'
+			? { ...crop, flip: !crop.flip, ...offsetFor(-u, v, crop, frame) }
+			: { ...crop, flipY: !crop.flipY, ...offsetFor(u, -v, crop, frame) }
+	return clampCrop(image, mirrored, frame)
 }
 
 export function placement(image: Size, crop: Crop, frame: Rect): Placement {

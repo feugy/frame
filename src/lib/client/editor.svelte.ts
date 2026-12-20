@@ -380,12 +380,12 @@ export class Editor {
 		this.commit()
 	}
 
-	flip(index: number) {
+	flip(index: number, axis: 'horizontal' | 'vertical' = 'horizontal') {
 		const slot = this.doc.slots[index]
 		const asset = this.asset(slot?.imageId ?? null)
 		const frame = this.frame(index)
 		if (!slot || !asset || !frame) return
-		slot.crop = mirrorCrop(asset, slot.crop, frame)
+		slot.crop = mirrorCrop(asset, slot.crop, frame, axis)
 		this.commit()
 	}
 
