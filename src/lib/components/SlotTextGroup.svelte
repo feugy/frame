@@ -136,7 +136,7 @@
 		<div class="flex items-center gap-2">
 			<select
 				aria-label="Police"
-				class="min-w-0 flex-1 rounded-md border-neutral-300 py-1.5 text-sm"
+				class="min-w-0 flex-1 rounded border-neutral-300 bg-size-[1.25em_1.25em] bg-position-[right_0.25rem_center] py-0.5 pr-6 pl-1.5 text-xs"
 				value={text.font}
 				onchange={(event) => apply({ font: event.currentTarget.value as FontKey })}
 			>
