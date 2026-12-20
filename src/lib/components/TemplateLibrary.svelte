@@ -23,8 +23,8 @@
 	 */
 	let menuAt = $state<{ left: number; top?: number; bottom?: number }>({ left: 0 })
 
-	/** Width (w-72) and approximate height of the menu, in pixels. */
-	const MENU_WIDTH = 288
+	/** Width (w-44) and approximate height of the menu, in pixels. */
+	const MENU_WIDTH = 176
 	const MENU_HEIGHT = 140
 
 	function toggleMenu(template: Template, button: HTMLElement, column: number) {
@@ -198,7 +198,7 @@
 					<div
 						role="menu"
 						aria-label="Actions pour « {template.name} »"
-						class="fixed z-50 flex w-72 flex-col rounded-md border border-neutral-200 bg-white py-1 text-xs whitespace-nowrap shadow-lg"
+						class="fixed z-50 flex w-44 flex-col rounded-md border border-neutral-200 bg-white py-1 text-xs whitespace-nowrap shadow-lg"
 						style:left="{menuAt.left}px"
 						style:top={menuAt.top === undefined ? undefined : `${menuAt.top}px`}
 						style:bottom={menuAt.bottom === undefined ? undefined : `${menuAt.bottom}px`}
@@ -216,10 +216,12 @@
 							role="menuitem"
 							class="flex items-center gap-2 px-3 py-1.5 text-left hover:bg-neutral-100 disabled:text-neutral-400 disabled:hover:bg-transparent"
 							disabled={active}
-							title={active ? 'Le modèle a déjà la mise en page actuelle' : undefined}
+							title={active
+								? 'Le modèle a déjà la mise en page actuelle'
+								: 'Enregistrer la mise en page actuelle dans ce modèle'}
 							onclick={() => run(() => editor.replaceTemplate(template))}
 						>
-							<Save class="size-3.5 shrink-0" /> Remplacer par la mise en page actuelle
+							<Save class="size-3.5 shrink-0" /> Enregistrer
 						</button>
 						<button
 							type="button"

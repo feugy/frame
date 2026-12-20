@@ -398,7 +398,7 @@ export class Editor {
 		try {
 			const saved = await this.sendTemplate(url, 'PUT', template.name, this.doc.layout)
 			this.putTemplate(saved)
-			this.notify('info', `Modèle « ${saved.name} » remplacé.`, {
+			this.notify('info', `Modèle « ${saved.name} » enregistré.`, {
 				label: 'Annuler',
 				run: async () => {
 					try {
