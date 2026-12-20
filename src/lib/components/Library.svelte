@@ -56,12 +56,12 @@
 					<button
 						type="button"
 						title="{image.name}. Glisser vers une case pour la placer."
-						class="block w-full touch-none rounded-md border-2 border-neutral-200 bg-white p-1 hover:border-neutral-400"
+						class="block w-full touch-none overflow-hidden rounded-md border-2 border-neutral-200 bg-neutral-100 hover:border-neutral-400"
 						onpointerdown={(event) =>
 							drag.start(event, { kind: 'image', id: image.id }, editor.sources.get(image.id))}
 					>
-						<!-- The template card height: the image takes the place of the name. -->
-						<span class="relative block h-22 overflow-hidden rounded-sm bg-neutral-100">
+						<!-- The template card height (100 px with the frame): the image fills the card. -->
+						<span class="block h-24">
 							{#if editor.sources.get(image.id)}
 								<img
 									src={editor.sources.get(image.id)}
@@ -104,9 +104,9 @@
 				</li>
 			{/each}
 			{#each { length: editor.uploading } as _, index (index)}
-				<li class="flex flex-col gap-1 rounded-md border-2 border-neutral-200 bg-white p-1">
+				<li class="overflow-hidden rounded-md border-2 border-neutral-200 bg-neutral-100">
 					<span
-						class="flex h-22 flex-col items-center justify-center gap-1 rounded-sm bg-neutral-100 text-[11px] text-neutral-500"
+						class="flex h-24 flex-col items-center justify-center gap-1 text-[11px] text-neutral-500"
 					>
 						<LoaderCircle class="size-4 animate-spin" />
 						Envoi…
