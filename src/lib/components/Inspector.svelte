@@ -2,10 +2,8 @@
 	import {
 		Crop,
 		FileImage,
-		ImageMinus,
 		ImagePlus,
 		PaintBucket,
-		LayoutGrid,
 		MousePointerClick,
 		RotateCw,
 		SlidersHorizontal,
@@ -42,21 +40,31 @@
 		'grid grid-cols-[1.25rem_minmax(5rem,1fr)_4rem] items-center gap-x-2.5 gap-y-3 text-sm'
 </script>
 
-{#snippet section(Icon: typeof LayoutGrid, title: string)}
-	<h2
-		class="mb-3 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-neutral-500 uppercase"
-	>
-		<Icon class="size-4" />
-		{title}
-	</h2>
-{/snippet}
-
 <div class="flex flex-col gap-6">
 	{#if editor.mode === 'layout'}
 		<LayoutPanel {editor} />
 	{:else}
 		<section>
-			{@render section(SlidersHorizontal, selected === null ? 'Case' : `Case ${selected + 1}`)}
+			<div class="mb-3">
+				<GroupTitle
+					icon={SlidersHorizontal}
+					title={selected === null ? 'Case' : `Case ${selected + 1}`}
+				>
+					{#snippet actions()}
+						{#if selected !== null && slot?.imageId}
+							<button
+								type="button"
+								class="flex size-6 items-center justify-center rounded-full text-neutral-400 hover:bg-red-50 hover:text-red-700"
+								aria-label="Retirer l'image de la case"
+								title="Retirer l'image de la case (elle reste dans la bibliothèque)"
+								onclick={() => selected !== null && editor.clearSlot(selected)}
+							>
+								<Trash2 class="size-4" />
+							</button>
+						{/if}
+					{/snippet}
+				</GroupTitle>
+			</div>
 			{#if selected === null || !slot}
 				<p class="flex items-center gap-2 text-sm text-neutral-500">
 					<MousePointerClick class="size-4 shrink-0" />
@@ -75,29 +83,11 @@
 				{@const index = selected}
 				{@const image = asset}
 				<div class="flex flex-col gap-4">
-					<div class="-mt-1 flex items-center gap-2">
+					<div class="flex items-center gap-2">
 						<FileImage class="size-4 shrink-0 text-neutral-400" />
 						<span class="min-w-0 flex-1 truncate text-sm text-neutral-700" title={image.name}>
 							{image.name || 'Image sans nom'}
 						</span>
-						<button
-							type="button"
-							class="btn p-1.5"
-							title="Retirer l'image de la case (elle reste dans la liste)"
-							aria-label="Retirer l'image de la case"
-							onclick={() => editor.clearSlot(index)}
-						>
-							<ImageMinus class="size-4" />
-						</button>
-						<button
-							type="button"
-							class="btn p-1.5 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
-							title="Supprimer l'image du projet"
-							aria-label="Supprimer l'image du projet"
-							onclick={() => editor.removeImage(image.id)}
-						>
-							<Trash2 class="size-4" />
-						</button>
 					</div>
 
 					<div class="mt-3 flex flex-col gap-3">
