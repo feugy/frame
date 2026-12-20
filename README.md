@@ -1,15 +1,32 @@
 # Frame
 
-Frame is a web app to make square 3 × 3 image compositions for Instagram.
+Frame is a web app to make image compositions (grids) for Instagram.
 
-- 6 images: 1 large image on 2 × 2 cells and 5 small images on 1 cell each.
-- The large image can go in each of the 4 corners.
+- Format 1:1 (1080 × 1080) or 4:5 (1080 × 1350).
+- Grid of 1 to 6 columns and 1 to 6 rows. One image for each area. An area can cover a rectangle of cells:
+  - "Image" tab: set the width and the height (in cells) of the selected area. It grows to the right and down, over single cells.
+  - "Mise en page" tab, "Fusionner": drag across the cells to merge them, click a merged area to split it.
 - Gap, outer margin, image border, corner radius, background color and border color.
-- Drag an image to an other cell to swap the images.
+- Global rotation, zoom and position of the grid. The image edges cut the grid. "Couvrir" finds the smallest zoom that fills the image.
+- Layout templates: apply a template to a project (a copy), save the current layout as a new template, or overwrite a saved template. Three built-in templates.
+- Drag an image to an other area to swap the images.
 - Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by any angle (slider, field, two fingers, Option + arrows), mirror, fill or fit.
 - Undo and redo.
-- Save a project and open it again later.
-- Export as JPEG, PNG or WebP, 1080, 1440 or 2160 px.
+- Save a project and open it again later. Projects of version 1 (fixed 3 × 3 grid) open as a 3 × 3 layout.
+- Export as JPEG, PNG or WebP, 1080, 1440 or 2160 px wide. The export panel stays visible under the settings.
+
+## Editor shortcuts
+
+| Action                  | Shortcut                     |
+| ----------------------- | ---------------------------- |
+| Save                    | ⌘S                           |
+| Undo, redo              | ⌘Z, ⇧⌘Z                      |
+| Move the selected image | Arrows (Shift: larger steps) |
+| Zoom the selected image | + and -, or the wheel        |
+| Turn the selected image | Option + ← / → (Shift: 0.1°) |
+| Move the grid           | Option or Space + drag       |
+| Zoom the grid           | Option + wheel               |
+| Stop the merge mode     | Escape                       |
 
 ## Stack
 
@@ -55,6 +72,7 @@ See `.env.example`.
 projects/<projectId>/project.json        project data
 projects/<projectId>/preview.jpg         480 px preview for the project list
 projects/<projectId>/images/<imageId>.jpg
+templates/<templateId>.json              saved layout templates (shared by all projects)
 ```
 
 The browser decodes each image, applies the EXIF orientation, limits the longest side to 4096 px and encodes it as JPEG. This also removes the metadata (for example GPS data).
@@ -72,15 +90,17 @@ When you save a project, the server deletes the images that the project does not
 
 ## Code map
 
-| Path                                      | Content                                       |
-| ----------------------------------------- | --------------------------------------------- |
-| `src/lib/project.ts`                      | Data model, defaults, validation              |
-| `src/lib/layout.ts`                       | Grid geometry and crop math                   |
-| `src/lib/render.ts`                       | Canvas render, for the preview and the export |
-| `src/lib/client/editor.svelte.ts`         | Editor state, history, upload, save, export   |
-| `src/lib/client/drag.svelte.ts`           | Pointer drag and drop (mouse and touch)       |
-| `src/lib/components/`                     | Composer (canvas), Library, Inspector         |
-| `src/lib/server/storage.ts`               | Local and Vercel Blob storage                 |
-| `src/lib/server/projects.ts`              | Project read, write, list, delete             |
-| `src/routes/api/`                         | HTTP API                                      |
-| `src/hooks.server.ts`, `src/routes/login` | Optional password protection                  |
+| Path                                      | Content                                            |
+| ----------------------------------------- | -------------------------------------------------- |
+| `src/lib/project.ts`                      | Data model, templates, defaults, validation        |
+| `src/lib/grid.ts`                         | Merge, split and resize of the grid areas          |
+| `src/lib/layout.ts`                       | Grid geometry, global transform, crop math         |
+| `src/lib/render.ts`                       | Canvas render, for the preview and the export      |
+| `src/lib/client/editor.svelte.ts`         | Editor state, history, upload, save, export        |
+| `src/lib/client/drag.svelte.ts`           | Pointer drag and drop (mouse and touch)            |
+| `src/lib/components/`                     | Composer (canvas), Library, Inspector, LayoutPanel |
+| `src/lib/server/storage.ts`               | Local and Vercel Blob storage                      |
+| `src/lib/server/projects.ts`              | Project read, write, list, delete                  |
+| `src/lib/server/templates.ts`             | Template read, write, list, delete                 |
+| `src/routes/api/`                         | HTTP API                                           |
+| `src/hooks.server.ts`, `src/routes/login` | Optional password protection                       |

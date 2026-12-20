@@ -1,12 +1,21 @@
 import { SvelteMap } from 'svelte/reactivity'
-import { clampCrop, mirrorCrop, rotateCrop } from '../layout'
+import { areaAt, mergeAreas, remapSlots, resizeArea, resizeAreas, splitArea } from '../grid'
+import { clampCrop, coverZoom, mirrorCrop, type Rect, rotateCrop, slotFrames } from '../layout'
 import {
-	type BigPosition,
+	type Area,
 	type Crop,
 	defaultCrop,
+	emptySlot,
+	type Format,
+	type Layout,
+	LAYOUT_LIMITS,
+	MAX_GRID,
 	MAX_IMAGES,
+	normalizeAngle,
 	type Project,
-	type Style
+	singleAreas,
+	type StyleKey,
+	type Template
 } from '../project'
 import { canvasToBlob, renderToCanvas } from '../render'
 import { fileUrl, loadImage, uploadImage } from './images'
@@ -28,6 +37,11 @@ export class Editor {
 	doc = $state() as Project
 	readonly storageMode: 'local' | 'blob'
 	selected = $state<number | null>(null)
+	/** In layout mode, the user merges and splits the grid cells. */
+	layoutMode = $state(false)
+	/** Tab of the side panel. */
+	panel = $state<'layout' | 'image'>('image')
+	templates = $state<Template[]>([])
 	/** Decoded images, by image id. */
 	readonly images = new SvelteMap<string, HTMLImageElement>()
 	/** Image URLs for thumbnails, by image id. */
@@ -46,8 +60,9 @@ export class Editor {
 
 	dirty = $derived(serialize(this.doc) !== this.saved)
 
-	constructor(project: Project, storageMode: 'local' | 'blob') {
+	constructor(project: Project, templates: Template[], storageMode: 'local' | 'blob') {
 		this.doc = project
+		this.templates = templates
 		this.storageMode = storageMode
 		this.saved = serialize(project)
 		this.committed = this.saved
@@ -122,20 +137,25 @@ export class Editor {
 		this.doc.name = name
 	}
 
-	setBig(position: BigPosition) {
-		this.doc.big = position
-		this.commit()
+	/** Image frame of a slot, in base units. Crops are relative to it. */
+	frame(index: number): Rect | undefined {
+		return slotFrames(this.doc.layout)[index]
 	}
 
-	/** Live update. Call commit() when the user releases the control. */
-	setStyle<K extends keyof Style>(key: K, value: Style[K]) {
-		this.doc.style[key] = value
+	/** Applies the crop limits again, for example after a change of the frame shapes. */
+	private reclamp() {
+		const frames = slotFrames(this.doc.layout)
+		this.doc.slots.forEach((slot, index) => {
+			const asset = this.asset(slot.imageId)
+			if (asset && frames[index]) slot.crop = clampCrop(asset, slot.crop, frames[index])
+		})
 	}
 
 	swap(a: number, b: number) {
 		if (a === b) return
 		const slots = this.doc.slots
 		;[slots[a], slots[b]] = [slots[b], slots[a]]
+		this.reclamp()
 		this.selected = b
 		this.commit()
 	}
@@ -145,21 +165,169 @@ export class Editor {
 		if (from === index) return
 		if (from >= 0) return this.swap(from, index)
 		this.doc.slots[index] = { imageId, crop: defaultCrop() }
+		this.reclamp()
 		this.selected = index
 		this.commit()
 	}
 
 	clearSlot(index: number) {
-		this.doc.slots[index] = { imageId: null, crop: defaultCrop() }
+		this.doc.slots[index] = emptySlot()
 		this.commit()
 	}
 
 	removeImage(imageId: string) {
 		for (const [index, slot] of this.doc.slots.entries()) {
-			if (slot.imageId === imageId) this.doc.slots[index] = { imageId: null, crop: defaultCrop() }
+			if (slot.imageId === imageId) this.doc.slots[index] = emptySlot()
 		}
 		this.doc.images = this.doc.images.filter((image) => image.id !== imageId)
 		this.commit()
+	}
+
+	// Layout ----------------------------------------------------------------
+
+	/** Live update of a number or a color. Call commit() when the user releases the control. */
+	setLayout<K extends StyleKey | 'background' | 'borderColor'>(key: K, value: Layout[K]) {
+		this.doc.layout[key] = value
+		if (key === 'padding' || key === 'gap' || key === 'borderWidth') this.reclamp()
+	}
+
+	/** Live update of the global transform. Call commit() at the end of the gesture. */
+	setTransform(change: Partial<Pick<Layout, 'rotation' | 'zoom' | 'x' | 'y'>>) {
+		const layout = this.doc.layout
+		const { zoom, offset } = LAYOUT_LIMITS
+		if (change.rotation !== undefined && Number.isFinite(change.rotation))
+			layout.rotation = normalizeAngle(change.rotation)
+		if (change.zoom !== undefined && Number.isFinite(change.zoom))
+			layout.zoom = Math.min(zoom.max, Math.max(zoom.min, change.zoom))
+		if (change.x !== undefined) layout.x = Math.min(offset, Math.max(-offset, change.x))
+		if (change.y !== undefined) layout.y = Math.min(offset, Math.max(-offset, change.y))
+	}
+
+	/** Smallest zoom where the grid covers the image, and the grid in the center. */
+	coverGrid() {
+		this.setTransform({ zoom: coverZoom(this.doc.layout), x: 0, y: 0 })
+		this.commit()
+	}
+
+	centerGrid() {
+		this.setTransform({ x: 0, y: 0 })
+		this.commit()
+	}
+
+	setFormat(format: Format) {
+		this.doc.layout.format = format
+		this.reclamp()
+		this.commit()
+	}
+
+	/** Replaces the areas, and gives the images to the new areas by position. */
+	private setAreas(areas: Area[], columns = this.doc.layout.columns, rows = this.doc.layout.rows) {
+		const layout = this.doc.layout
+		// The selection follows the first cell of the selected area.
+		const first = this.selected === null ? undefined : layout.areas[this.selected]
+		this.doc.slots = remapSlots(layout.areas, this.doc.slots, areas)
+		layout.columns = columns
+		layout.rows = rows
+		layout.areas = areas
+		this.reclamp()
+		const index = first ? areaAt(areas, first.col, first.row) : -1
+		this.selected = index >= 0 ? index : null
+		this.commit()
+	}
+
+	setGridSize(columns: number, rows: number) {
+		const size = (value: number) => Math.min(MAX_GRID, Math.max(1, Math.round(value)))
+		this.setAreas(
+			resizeAreas(this.doc.layout.areas, size(columns), size(rows)),
+			size(columns),
+			size(rows)
+		)
+	}
+
+	/** Number of cells of an area. It grows or shrinks from its first cell (top left). */
+	setSpan(index: number, cols: number, rows: number) {
+		const { columns, rows: gridRows, areas } = this.doc.layout
+		this.setAreas(resizeArea(areas, index, cols, rows, columns, gridRows))
+	}
+
+	merge(selection: Area) {
+		this.setAreas(mergeAreas(this.doc.layout.areas, selection))
+	}
+
+	split(index: number) {
+		this.setAreas(splitArea(this.doc.layout.areas, index))
+	}
+
+	splitAll() {
+		const { columns, rows } = this.doc.layout
+		this.setAreas(singleAreas(columns, rows))
+	}
+
+	// Templates -------------------------------------------------------------
+
+	/** The template of the project, when it still exists. */
+	template = $derived(this.templates.find((template) => template.id === this.doc.templateId))
+
+	/** True when the layout differs from its template. */
+	layoutChanged = $derived(
+		!this.template || JSON.stringify(this.template.layout) !== JSON.stringify(this.doc.layout)
+	)
+
+	/** Copies the template layout into the project. Later template changes do not apply. */
+	applyTemplate(template: Template) {
+		const layout = structuredClone($state.snapshot(template.layout) as Layout)
+		const areas = layout.areas
+		this.doc.slots = remapSlots(this.doc.layout.areas, this.doc.slots, areas)
+		this.doc.layout = layout
+		this.doc.templateId = template.id
+		this.reclamp()
+		this.selected = null
+		this.commit()
+	}
+
+	private async sendTemplate(url: string, method: 'POST' | 'PUT', name: string) {
+		const response = await fetch(url, {
+			method,
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ name, layout: $state.snapshot(this.doc.layout) })
+		})
+		if (!response.ok) throw new Error(`Modèle non enregistré (${response.status})`)
+		return (await response.json()) as Template
+	}
+
+	/** Saves the current layout as a new template. */
+	async saveTemplate(name: string) {
+		try {
+			const template = await this.sendTemplate('/api/templates', 'POST', name)
+			this.templates = [...this.templates, template]
+			this.doc.templateId = template.id
+			this.commit()
+			this.notify('info', `Modèle « ${template.name} » créé.`)
+		} catch (cause) {
+			this.notify('error', (cause as Error).message)
+		}
+	}
+
+	/** Replaces the layout of a saved template with the current layout. */
+	async overwriteTemplate(template: Template) {
+		if (template.builtin) return
+		try {
+			const saved = await this.sendTemplate(`/api/templates/${template.id}`, 'PUT', template.name)
+			this.templates = this.templates.map((item) => (item.id === saved.id ? saved : item))
+			this.doc.templateId = saved.id
+			this.commit()
+			this.notify('info', `Modèle « ${saved.name} » mis à jour.`)
+		} catch (cause) {
+			this.notify('error', (cause as Error).message)
+		}
+	}
+
+	async deleteTemplate(template: Template) {
+		if (template.builtin) return
+		const response = await fetch(`/api/templates/${template.id}`, { method: 'DELETE' })
+		if (!response.ok) return this.notify('error', `Suppression impossible (${response.status})`)
+		this.templates = this.templates.filter((item) => item.id !== template.id)
+		this.notify('info', `Modèle « ${template.name} » supprimé.`)
 	}
 
 	// Crop ------------------------------------------------------------------
@@ -168,8 +336,9 @@ export class Editor {
 	setCrop(index: number, change: Partial<Crop>) {
 		const slot = this.doc.slots[index]
 		const asset = this.asset(slot?.imageId ?? null)
-		if (!slot || !asset) return
-		slot.crop = clampCrop(asset, { ...slot.crop, ...change })
+		const frame = this.frame(index)
+		if (!slot || !asset || !frame) return
+		slot.crop = clampCrop(asset, { ...slot.crop, ...change }, frame)
 	}
 
 	zoomBy(index: number, factor: number) {
@@ -181,8 +350,9 @@ export class Editor {
 	setRotation(index: number, degrees: number) {
 		const slot = this.doc.slots[index]
 		const asset = this.asset(slot?.imageId ?? null)
-		if (!slot || !asset || !Number.isFinite(degrees)) return
-		slot.crop = rotateCrop(asset, slot.crop, degrees)
+		const frame = this.frame(index)
+		if (!slot || !asset || !frame || !Number.isFinite(degrees)) return
+		slot.crop = rotateCrop(asset, slot.crop, degrees, frame)
 	}
 
 	/** Turns the image by `degrees` (clockwise when positive). */
@@ -196,8 +366,9 @@ export class Editor {
 	flip(index: number) {
 		const slot = this.doc.slots[index]
 		const asset = this.asset(slot?.imageId ?? null)
-		if (!slot || !asset) return
-		slot.crop = mirrorCrop(asset, slot.crop)
+		const frame = this.frame(index)
+		if (!slot || !asset || !frame) return
+		slot.crop = mirrorCrop(asset, slot.crop, frame)
 		this.commit()
 	}
 
@@ -286,8 +457,8 @@ export class Editor {
 		return this.doc.slots.filter((slot) => !slot.imageId || !this.images.has(slot.imageId)).length
 	}
 
-	async export(size: number, format: ExportFormat) {
-		const canvas = renderToCanvas($state.snapshot(this.doc) as Project, this.images, size)
+	async export(width: number, format: ExportFormat) {
+		const canvas = renderToCanvas($state.snapshot(this.doc) as Project, this.images, width)
 		const { type, extension, quality } = EXPORT_FORMATS[format]
 		const blob = await canvasToBlob(canvas, type, quality)
 		// Browsers that cannot encode a format return a PNG instead.
@@ -303,7 +474,7 @@ export class Editor {
 				.replace(/^-|-$/g, '') || 'frame'
 		const link = document.createElement('a')
 		link.href = URL.createObjectURL(blob)
-		link.download = `${slug}-${size}.${extension}`
+		link.download = `${slug}-${canvas.width}x${canvas.height}.${extension}`
 		link.click()
 		setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
 	}

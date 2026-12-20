@@ -1,27 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import {
+	areaRects,
+	canvasSize,
 	clampCrop,
+	coverZoom,
 	innerRect,
 	minZoom,
 	mirrorCrop,
 	placement,
-	rotateCrop,
-	slotRects
+	type Rect,
+	rotateCrop
 } from './layout'
 import {
+	areasWithBig,
 	type Crop,
 	createProject,
 	defaultCrop,
-	defaultStyle,
+	defaultLayout,
+	type Layout,
 	normalizeAngle,
-	sanitizeProject
+	sanitizeProject,
+	singleAreas
 } from './project'
 
-const style = { ...defaultStyle(), padding: 30, gap: 15, borderWidth: 10 }
+const layout = (change: Partial<Layout> = {}): Layout => ({
+	...defaultLayout(),
+	padding: 30,
+	gap: 15,
+	borderWidth: 10,
+	...change
+})
 
-describe('slotRects', () => {
-	it('returns one 2x2 tile and five equal square tiles', () => {
-		const rects = slotRects('top-left', style, 1080)
+describe('areaRects', () => {
+	it('returns one 2x2 area and five equal square areas for the classic layout', () => {
+		const rects = areaRects(layout(), 1080)
 		expect(rects).toHaveLength(6)
 		const cell = (1080 - 60 - 30) / 3
 		expect(rects[0]).toEqual({ x: 30, y: 30, w: 2 * cell + 15, h: 2 * cell + 15 })
@@ -31,39 +43,57 @@ describe('slotRects', () => {
 		}
 	})
 
-	it('places the small tiles in reading order around the big tile', () => {
-		const rects = slotRects('bottom-right', style, 1080)
-		const cell = (1080 - 60 - 30) / 3
-		const at = (i: number) => 30 + i * (cell + 15)
-		expect(rects[0].x).toBeCloseTo(at(1))
-		expect(rects[0].y).toBeCloseTo(at(1))
-		expect(rects.slice(1).map((r) => [r.x, r.y])).toEqual([
-			[at(0), at(0)],
-			[at(1), at(0)],
-			[at(2), at(0)],
-			[at(0), at(1)],
-			[at(0), at(2)]
-		])
+	it('uses the format for the height and the grid size for the cells', () => {
+		const portrait = layout({ format: 'portrait', columns: 4, rows: 2, areas: singleAreas(4, 2) })
+		expect(canvasSize(portrait, 1080)).toEqual({ width: 1080, height: 1350 })
+		const rects = areaRects(portrait, 1080)
+		expect(rects).toHaveLength(8)
+		expect(rects[0].w).toBeCloseTo((1080 - 60 - 45) / 4)
+		expect(rects[0].h).toBeCloseTo((1350 - 60 - 15) / 2)
+		const last = rects.at(-1)!
+		expect(last.x + last.w).toBeCloseTo(1080 - 30)
+		expect(last.y + last.h).toBeCloseTo(1350 - 30)
 	})
 
-	it('scales with the output size', () => {
-		const small = slotRects('top-right', style, 1080)
-		const big = slotRects('top-right', style, 2160)
+	it('scales with the output width', () => {
+		const small = areaRects(layout(), 1080)
+		const big = areaRects(layout(), 2160)
 		big.forEach((rect, index) => {
 			expect(rect.x).toBeCloseTo(small[index].x * 2)
 			expect(rect.w).toBeCloseTo(small[index].w * 2)
 		})
 	})
 
-	it('keeps the tiles inside the canvas without overlap', () => {
-		const rects = slotRects('bottom-left', style, 1080)
+	it('keeps the areas inside the image, with the same total surface as the cells', () => {
+		const value = layout({ areas: areasWithBig(3, 3, { col: 1, row: 1, cols: 2, rows: 2 }) })
+		const rects = areaRects(value, 1080)
 		for (const rect of rects) {
 			expect(rect.x + rect.w).toBeLessThanOrEqual(1080 - 30 + 1e-9)
 			expect(rect.y + rect.h).toBeLessThanOrEqual(1080 - 30 + 1e-9)
 		}
-		const area = rects.reduce((sum, r) => sum + r.w * r.h, 0)
+		const area = rects.reduce((sum: number, rect: Rect) => sum + rect.w * rect.h, 0)
 		const cell = (1080 - 60 - 30) / 3
 		expect(area).toBeCloseTo((2 * cell + 15) ** 2 + 5 * cell * cell)
+	})
+
+	it('removes the border from the image area', () => {
+		const rect = areaRects(layout(), 1080)[1]
+		const inner = innerRect(rect, layout(), 1080)
+		expect(inner.w).toBeCloseTo(rect.w - 20)
+		expect(inner.x).toBeCloseTo(rect.x + 10)
+	})
+})
+
+describe('coverZoom', () => {
+	it('is 1 without rotation', () => {
+		expect(coverZoom(layout())).toBeCloseTo(1)
+	})
+
+	it('grows the grid enough to fill the image at any angle', () => {
+		expect(coverZoom(layout({ rotation: 45 }))).toBeCloseTo(Math.SQRT2)
+		const portrait = layout({ format: 'portrait', rotation: 90 })
+		// A 1080 x 1350 grid turned by 90° must grow to 1350 / 1080 in both directions.
+		expect(coverZoom(portrait)).toBeCloseTo(1350 / 1080)
 	})
 })
 
@@ -95,61 +125,114 @@ describe('crop', () => {
 		expect(clampCrop(landscape, { ...defaultCrop(), zoom: 100 }, frame).zoom).toBe(8)
 	})
 
-	it('removes the border from the image area', () => {
-		const rect = slotRects('top-left', style, 1080)[1]
-		const inner = innerRect(rect, style, 1080)
-		expect(inner.w).toBeCloseTo(rect.w - 20)
-		expect(inner.x).toBeCloseTo(rect.x + 10)
+	it('covers a wide frame with a landscape image', () => {
+		const wide = { x: 0, y: 0, w: 300, h: 100 }
+		const place = placement(landscape, defaultCrop(), wide)
+		expect(place.width).toBeCloseTo(300)
+		expect(place.height).toBeCloseTo(200)
 	})
 })
 
 describe('sanitizeProject', () => {
 	const id = '11111111-1111-4111-8111-111111111111'
-	const imageId = '22222222-2222-4222-8222-222222222222'
-	const image = {
-		id: imageId,
-		key: `projects/${id}/images/${imageId}.jpg`,
-		name: 'a.jpg',
-		width: 10,
-		height: 10
+	const image = (n: number) => {
+		const value = `${n}${n}${n}${n}${n}${n}${n}${n}-${n}${n}${n}${n}-4${n}${n}${n}-8${n}${n}${n}-${n}${n}${n}${n}${n}${n}${n}${n}${n}${n}${n}${n}`
+		return {
+			id: value,
+			key: `projects/${id}/images/${value}.jpg`,
+			name: `${n}.jpg`,
+			width: 10,
+			height: 10
+		}
 	}
 
 	it('keeps valid data', () => {
 		const project = createProject(id, 'Test')
-		project.images.push(image)
-		project.slots[2] = { imageId, crop: { zoom: 2, x: 0.1, y: -0.1, rotation: 90, flip: true } }
+		project.images.push(image(2))
+		project.slots[2] = {
+			imageId: image(2).id,
+			crop: { zoom: 2, x: 0.1, y: -0.1, rotation: 90, flip: true }
+		}
+		project.layout = {
+			...project.layout,
+			rotation: 12,
+			zoom: 1.4,
+			x: 0.1,
+			y: -0.2,
+			format: 'portrait'
+		}
 		expect(sanitizeProject(JSON.parse(JSON.stringify(project)), id)).toEqual(project)
 	})
 
-	it('rejects foreign keys, unknown images, duplicates and bad values', () => {
+	it('rejects foreign keys, unknown images, duplicates, bad values and broken areas', () => {
 		const project = sanitizeProject(
 			{
+				version: 2,
 				name: '  ',
-				big: 'middle',
-				style: { gap: 999, background: 'red' },
-				images: [image, { ...image, id: '33333333-3333-4333-8333-333333333333', key: '../x.jpg' }],
+				layout: {
+					columns: 9,
+					rows: 2,
+					gap: 999,
+					background: 'red',
+					zoom: 50,
+					areas: [
+						{ col: 0, row: 0, cols: 2, rows: 2 },
+						{ col: 1, row: 1, cols: 1, rows: 1 },
+						{ col: 5, row: 0, cols: 4, rows: 1 }
+					]
+				},
+				images: [image(2), { ...image(3), key: '../x.jpg' }],
 				slots: [
-					{ imageId, crop: { zoom: 'x', rotation: 45 } },
-					{ imageId },
-					{ imageId: '44444444-4444-4444-8444-444444444444' }
+					{ imageId: image(2).id, crop: { zoom: 'x', rotation: 45 } },
+					{ imageId: image(2).id },
+					{ imageId: image(4).id }
 				]
 			},
 			id
 		)
 		expect(project.name).toBe('Sans titre')
-		expect(project.big).toBe('top-left')
-		expect(project.style.gap).toBe(80)
-		expect(project.style.background).toBe('#ffffff')
+		expect(project.layout.columns).toBe(6)
+		expect(project.layout.gap).toBe(80)
+		expect(project.layout.background).toBe('#ffffff')
+		expect(project.layout.zoom).toBe(4)
+		// The overlapping and the out-of-grid areas become 1x1 areas.
+		expect(project.layout.areas).toHaveLength(1 + 8)
+		expect(project.layout.areas[0]).toEqual({ col: 0, row: 0, cols: 2, rows: 2 })
 		expect(project.images).toHaveLength(1)
-		expect(project.slots.map((slot) => slot.imageId)).toEqual([
-			imageId,
-			null,
-			null,
-			null,
-			null,
-			null
-		])
+		expect(project.slots).toHaveLength(9)
+		expect(project.slots.slice(0, 3).map((slot) => slot.imageId)).toEqual([image(2).id, null, null])
 		expect(project.slots[0].crop).toEqual({ ...defaultCrop(), rotation: 45 })
+	})
+
+	it('converts a version 1 project and keeps each image in its area', () => {
+		const images = [1, 2, 3, 4, 5, 6].map(image)
+		const project = sanitizeProject(
+			{
+				version: 1,
+				name: 'Ancien',
+				big: 'bottom-right',
+				style: { gap: 7, padding: 9, borderWidth: 3, radius: 5, background: '#000000' },
+				images,
+				// slots[0] was the big area, then the small areas in reading order.
+				slots: images.map((item) => ({ imageId: item.id, crop: defaultCrop() }))
+			},
+			id
+		)
+		expect(project.version).toBe(2)
+		expect(project.layout).toMatchObject({
+			format: 'square',
+			columns: 3,
+			rows: 3,
+			gap: 7,
+			padding: 9
+		})
+		expect(project.layout.background).toBe('#000000')
+		const big = project.layout.areas.findIndex((area) => area.cols === 2)
+		expect(project.layout.areas[big]).toEqual({ col: 1, row: 1, cols: 2, rows: 2 })
+		expect(project.slots[big].imageId).toBe(images[0].id)
+		expect(project.slots.filter((_, index) => index !== big).map((slot) => slot.imageId)).toEqual(
+			images.slice(1).map((item) => item.id)
+		)
 	})
 })
 
@@ -162,8 +245,14 @@ describe('free rotation', () => {
 	]
 
 	/** Position of a frame point in the image, in source pixels, relative to the image center. */
-	function toImage(image: { width: number; height: number }, crop: Crop, px: number, py: number) {
-		const place = placement(image, crop, frame)
+	function toImage(
+		image: { width: number; height: number },
+		crop: Crop,
+		px: number,
+		py: number,
+		box = frame
+	) {
+		const place = placement(image, crop, box)
 		const dx = px - place.cx
 		const dy = py - place.cy
 		const angle = (crop.rotation * Math.PI) / 180
@@ -183,22 +272,28 @@ describe('free rotation', () => {
 	it('never shows an empty corner when the image covers the frame', () => {
 		let seed = 1
 		const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
-		for (let run = 0; run < 2000; run++) {
+		const frames = [frame, { x: 0, y: 0, w: 1, h: 1.6 }, { x: 0, y: 0, w: 2.3, h: 1 }]
+		for (let run = 0; run < 3000; run++) {
 			const image = images[run % images.length]
-			const crop = clampCrop(image, {
-				zoom: 1 + random() * 3,
-				x: (random() - 0.5) * 4,
-				y: (random() - 0.5) * 4,
-				rotation: normalizeAngle(random() * 360),
-				flip: random() > 0.5
-			})
+			const box = frames[Math.floor(run / images.length) % frames.length]
+			const crop = clampCrop(
+				image,
+				{
+					zoom: 1 + random() * 3,
+					x: (random() - 0.5) * 4,
+					y: (random() - 0.5) * 4,
+					rotation: normalizeAngle(random() * 360),
+					flip: random() > 0.5
+				},
+				box
+			)
 			for (const [px, py] of [
 				[0, 0],
-				[1, 0],
-				[0, 1],
-				[1, 1]
+				[box.w, 0],
+				[0, box.h],
+				[box.w, box.h]
 			]) {
-				const { u, v } = toImage(image, crop, px, py)
+				const { u, v } = toImage(image, crop, px, py, box)
 				expect(Math.abs(u)).toBeLessThanOrEqual(image.width / 2 + 1e-6)
 				expect(Math.abs(v)).toBeLessThanOrEqual(image.height / 2 + 1e-6)
 			}

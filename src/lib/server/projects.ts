@@ -93,7 +93,8 @@ export async function listProjects(): Promise<ProjectSummary[]> {
 			id: project.id,
 			name: project.name,
 			updatedAt: project.updatedAt,
-			hasPreview: previews.has(previewKey(project.id))
+			hasPreview: previews.has(previewKey(project.id)),
+			format: project.layout.format
 		}))
 		.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }

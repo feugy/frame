@@ -131,7 +131,10 @@
 										)}"
 										alt=""
 										loading="lazy"
-										class="h-full w-full object-cover"
+										class={[
+											'h-full w-full',
+											project.format === 'portrait' ? 'object-contain' : 'object-cover'
+										]}
 									/>
 								{:else}
 									<ImageIcon class="size-8 text-neutral-400" strokeWidth={1.5} />

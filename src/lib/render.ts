@@ -1,11 +1,11 @@
-import { innerRect, placement, type Rect, slotRects } from './layout'
+import { areaRects, canvasSize, gridTransform, innerRect, placement, type Rect } from './layout'
 import { BASE_SIZE, type Project, type Slot } from './project'
 
 export type Drawable = HTMLImageElement | ImageBitmap | HTMLCanvasElement
 
 export interface RenderOptions {
-	/** Output size in pixels (square). */
-	size: number
+	/** Output width in pixels. The height comes from the format. */
+	width: number
 	/** Draw a placeholder in empty slots (editor only). */
 	placeholders?: boolean
 	/** Show the hidden part of this slot's image (crop context). */
@@ -44,23 +44,31 @@ export function renderComposition(
 	images: ReadonlyMap<string, Drawable>,
 	options: RenderOptions
 ) {
-	const { size } = options
-	const unit = size / BASE_SIZE
-	const { style } = project
-	const rects = slotRects(project.big, style, size)
+	const { layout } = project
+	const { width, height } = canvasSize(layout, options.width)
+	const unit = width / BASE_SIZE
+	const rects = areaRects(layout, width)
 	const assets = new Map(project.images.map((image) => [image.id, image]))
+	const radius = layout.radius * unit
+	const grid = gridTransform(layout, width)
 
 	ctx.save()
 	ctx.imageSmoothingEnabled = true
 	ctx.imageSmoothingQuality = 'high'
-	ctx.fillStyle = style.background
-	ctx.fillRect(0, 0, size, size)
+	ctx.fillStyle = layout.background
+	ctx.fillRect(0, 0, width, height)
+
+	// Global transform: the grid turns and scales around its center. The image edges cut it.
+	ctx.translate(grid.centerX, grid.centerY)
+	ctx.rotate(grid.angle)
+	ctx.scale(grid.zoom, grid.zoom)
+	ctx.translate(-width / 2, -height / 2)
 
 	project.slots.forEach((slot, index) => {
 		const rect = rects[index]
+		if (!rect) return
 		const asset = slot.imageId ? assets.get(slot.imageId) : undefined
 		const image = slot.imageId ? images.get(slot.imageId) : undefined
-		const radius = style.radius * unit
 
 		if (!asset) {
 			if (!options.placeholders) return
@@ -69,19 +77,19 @@ export function renderComposition(
 			ctx.fillStyle = 'rgba(127, 127, 127, 0.12)'
 			ctx.fill()
 			ctx.setLineDash([8 * unit, 6 * unit])
-			ctx.lineWidth = Math.max(1, 2 * unit)
+			ctx.lineWidth = Math.max(1, 2 * unit) / grid.zoom
 			ctx.strokeStyle = 'rgba(127, 127, 127, 0.55)'
 			ctx.stroke()
 			ctx.restore()
 			return
 		}
 
-		const frame = innerRect(rect, style, size)
+		const frame = innerRect(rect, layout, width)
 		const border = frame.x - rect.x
 
 		ctx.save()
 		roundedPath(ctx, rect, radius)
-		ctx.fillStyle = style.borderColor
+		ctx.fillStyle = layout.borderColor
 		ctx.fill()
 		roundedPath(ctx, frame, radius - border)
 		ctx.clip()
@@ -93,15 +101,15 @@ export function renderComposition(
 	const ghostSlot = ghost === null ? undefined : project.slots[ghost]
 	const ghostImage = ghostSlot?.imageId ? images.get(ghostSlot.imageId) : undefined
 	const ghostAsset = ghostSlot?.imageId ? assets.get(ghostSlot.imageId) : undefined
-	if (ghost !== null && ghostSlot && ghostImage && ghostAsset) {
-		const frame = innerRect(rects[ghost], style, size)
+	if (ghost !== null && ghostSlot && ghostImage && ghostAsset && rects[ghost]) {
+		const frame = innerRect(rects[ghost], layout, width)
 		const border = frame.x - rects[ghost].x
 		ctx.save()
 		ctx.globalAlpha = 0.35
 		drawImage(ctx, ghostImage, ghostSlot, ghostAsset, frame)
 		ctx.restore()
 		ctx.save()
-		roundedPath(ctx, frame, style.radius * unit - border)
+		roundedPath(ctx, frame, radius - border)
 		ctx.clip()
 		drawImage(ctx, ghostImage, ghostSlot, ghostAsset, frame)
 		ctx.restore()
@@ -109,18 +117,19 @@ export function renderComposition(
 	ctx.restore()
 }
 
-/** Renders the composition into a new canvas of the given size. */
+/** Renders the composition into a new canvas of the given width. */
 export function renderToCanvas(
 	project: Project,
 	images: ReadonlyMap<string, Drawable>,
-	size: number
+	width: number
 ): HTMLCanvasElement {
+	const size = canvasSize(project.layout, width)
 	const canvas = document.createElement('canvas')
-	canvas.width = size
-	canvas.height = size
+	canvas.width = size.width
+	canvas.height = size.height
 	const ctx = canvas.getContext('2d')
 	if (!ctx) throw new Error('Canvas is not available')
-	renderComposition(ctx, project, images, { size })
+	renderComposition(ctx, project, images, { width })
 	return canvas
 }
 

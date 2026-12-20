@@ -1,11 +1,4 @@
-import {
-	BASE_SIZE,
-	type BigPosition,
-	type Crop,
-	normalizeAngle,
-	type Style,
-	ZOOM_MAX
-} from './project'
+import { BASE_SIZE, type Crop, FORMATS, type Layout, normalizeAngle, ZOOM_MAX } from './project'
 
 export interface Rect {
 	x: number
@@ -14,38 +7,70 @@ export interface Rect {
 	h: number
 }
 
-const BIG_ORIGIN: Record<BigPosition, [number, number]> = {
-	'top-left': [0, 0],
-	'top-right': [1, 0],
-	'bottom-left': [0, 1],
-	'bottom-right': [1, 1]
+/** Size of the output image for a given width. */
+export function canvasSize(layout: Pick<Layout, 'format'>, width = BASE_SIZE) {
+	return { width, height: Math.round(width * FORMATS[layout.format].ratio) }
 }
 
 /**
- * Returns the outer rectangle of the 6 slots for a square composition of `size` pixels.
- * Index 0 is the 2x2 tile. Indexes 1 to 5 are the small tiles in reading order.
+ * Outer rectangles of the areas, in the grid space (before the global rotation and zoom).
+ * The grid has the size of the image.
  */
-export function slotRects(big: BigPosition, style: Style, size = BASE_SIZE): Rect[] {
-	const unit = size / BASE_SIZE
-	const padding = style.padding * unit
-	const gap = style.gap * unit
-	const cell = (size - 2 * padding - 2 * gap) / 3
-	const at = (index: number) => padding + index * (cell + gap)
-	const [bigCol, bigRow] = BIG_ORIGIN[big]
-	const rects: Rect[] = [{ x: at(bigCol), y: at(bigRow), w: 2 * cell + gap, h: 2 * cell + gap }]
-	for (let row = 0; row < 3; row++) {
-		for (let col = 0; col < 3; col++) {
-			const insideBig = col >= bigCol && col <= bigCol + 1 && row >= bigRow && row <= bigRow + 1
-			if (!insideBig) rects.push({ x: at(col), y: at(row), w: cell, h: cell })
-		}
-	}
-	return rects
+export function areaRects(layout: Layout, width = BASE_SIZE): Rect[] {
+	const { height } = canvasSize(layout, width)
+	const unit = width / BASE_SIZE
+	const padding = layout.padding * unit
+	const gap = layout.gap * unit
+	const cellW = (width - 2 * padding - (layout.columns - 1) * gap) / layout.columns
+	const cellH = (height - 2 * padding - (layout.rows - 1) * gap) / layout.rows
+	return layout.areas.map((area) => ({
+		x: padding + area.col * (cellW + gap),
+		y: padding + area.row * (cellH + gap),
+		w: area.cols * cellW + (area.cols - 1) * gap,
+		h: area.rows * cellH + (area.rows - 1) * gap
+	}))
 }
 
 /** The image area of a slot: the slot rectangle without the border. */
-export function innerRect(rect: Rect, style: Style, size = BASE_SIZE): Rect {
-	const border = Math.min(style.borderWidth * (size / BASE_SIZE), rect.w / 2 - 1, rect.h / 2 - 1)
+export function innerRect(
+	rect: Rect,
+	layout: Pick<Layout, 'borderWidth'>,
+	width = BASE_SIZE
+): Rect {
+	const border = Math.max(
+		0,
+		Math.min(layout.borderWidth * (width / BASE_SIZE), rect.w / 2 - 1, rect.h / 2 - 1)
+	)
 	return { x: rect.x + border, y: rect.y + border, w: rect.w - 2 * border, h: rect.h - 2 * border }
+}
+
+/** The image frame of each slot, in base units. Crops are relative to these frames. */
+export function slotFrames(layout: Layout): Rect[] {
+	return areaRects(layout).map((rect) => innerRect(rect, layout))
+}
+
+/** Smallest global zoom at which the rotated grid covers the whole image. */
+export function coverZoom(layout: Layout) {
+	const { width, height } = canvasSize(layout)
+	const angle = (layout.rotation * Math.PI) / 180
+	const c = Math.abs(Math.cos(angle))
+	const s = Math.abs(Math.sin(angle))
+	return Math.max((width * c + height * s) / width, (width * s + height * c) / height)
+}
+
+/**
+ * Global transform of the grid: the grid turns and scales around its center, and its center
+ * moves by (x, y) image sizes from the image center.
+ */
+export function gridTransform(layout: Layout, width = BASE_SIZE) {
+	const size = canvasSize(layout, width)
+	return {
+		...size,
+		centerX: size.width / 2 + layout.x * size.width,
+		centerY: size.height / 2 + layout.y * size.height,
+		angle: (layout.rotation * Math.PI) / 180,
+		zoom: layout.zoom
+	}
 }
 
 export interface Placement {

@@ -12,9 +12,11 @@
 		Undo2
 	} from '@lucide/svelte'
 	import Composer from '#lib/components/Composer.svelte'
+	import ExportPanel from '#lib/components/ExportPanel.svelte'
 	import Inspector from '#lib/components/Inspector.svelte'
 	import Library from '#lib/components/Library.svelte'
 	import { Editor } from '#lib/client/editor.svelte.ts'
+	import { FORMATS } from '#lib/project.ts'
 	import { DragState, type DragSource, type DropTarget } from '#lib/client/drag.svelte.ts'
 	import type { PageProps } from './$types'
 
@@ -22,7 +24,7 @@
 
 	// +layout.svelte creates a new page for each project id, so the initial data is enough.
 	// svelte-ignore state_referenced_locally
-	const editor = new Editor(structuredClone(data.project), data.storageMode)
+	const editor = new Editor(structuredClone(data.project), data.templates, data.storageMode)
 
 	function handleDrop(source: DragSource, target: DropTarget) {
 		if (!target) return
@@ -42,6 +44,11 @@
 	}
 
 	const drag = new DragState(handleDrop, handleClick)
+
+	/** The composition fits in the window height, for both formats. */
+	const maxWidth = $derived(
+		`min(100%, calc((100dvh - 13rem) / ${FORMATS[editor.doc.layout.format].ratio}))`
+	)
 
 	let fileInput = $state<HTMLInputElement>()
 	let pickTarget: number | null = null
@@ -75,8 +82,13 @@
 			editor.redo()
 			return
 		}
+		if (event.key === 'Escape') {
+			if (editor.layoutMode) editor.layoutMode = false
+			else editor.selected = null
+			return
+		}
+		if (editor.layoutMode) return
 		const index = editor.selected
-		if (event.key === 'Escape') editor.selected = null
 		if (index === null || !editor.doc.slots[index].imageId) return
 		const step = event.shiftKey ? 0.05 : 0.01
 		const crop = editor.doc.slots[index].crop
@@ -225,17 +237,24 @@
 
 	<main class="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:items-start">
 		<div class="flex min-w-0 flex-1 flex-col items-center gap-4">
-			<div class="w-full max-w-[min(100%,calc(100dvh-13rem))] min-w-72">
+			<div class="w-full min-w-72" style:max-width={maxWidth}>
 				<Composer {editor} {drag} onpick={pick} />
 			</div>
-			<div class="w-full max-w-[min(100%,calc(100dvh-13rem))] min-w-72">
+			<div class="w-full min-w-72" style:max-width={maxWidth}>
 				<Library {editor} {drag} onadd={() => pick(null)} />
 			</div>
 		</div>
 		<aside
-			class="w-full shrink-0 rounded-xl border border-neutral-200 bg-white p-4 lg:sticky lg:top-16 lg:w-88"
+			class="flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:w-88"
 		>
-			<Inspector {editor} />
+			<div
+				class="min-h-0 flex-1 rounded-xl border border-neutral-200 bg-white p-4 lg:overflow-y-auto"
+			>
+				<Inspector {editor} />
+			</div>
+			<div class="shrink-0 rounded-xl border border-neutral-200 bg-white p-4">
+				<ExportPanel {editor} />
+			</div>
 		</aside>
 	</main>
 </div>

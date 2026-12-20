@@ -1,12 +1,16 @@
 /** Composition model shared by the client and the server. */
 
-export const SLOT_COUNT = 6
-export const MAX_IMAGES = 24
-/** All style lengths are in pixels for a 1080 px wide composition. */
+/** All lengths are in pixels for a 1080 px wide composition. */
 export const BASE_SIZE = 1080
+export const MAX_IMAGES = 48
+/** Maximum number of columns and of rows. */
+export const MAX_GRID = 6
 
-export const BIG_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const
-export type BigPosition = (typeof BIG_POSITIONS)[number]
+export const FORMATS = {
+	square: { label: '1:1', ratio: 1 },
+	portrait: { label: '4:5', ratio: 5 / 4 }
+} as const
+export type Format = keyof typeof FORMATS
 
 /** Returns the angle in degrees in [-180, 180), rounded to 0.01°. */
 export function normalizeAngle(degrees: number) {
@@ -40,24 +44,47 @@ export interface ImageAsset {
 	height: number
 }
 
-export interface Style {
+/** A rectangle of grid cells. */
+export interface Area {
+	col: number
+	row: number
+	cols: number
+	rows: number
+}
+
+/** Everything that a template contains. */
+export interface Layout {
+	format: Format
+	columns: number
+	rows: number
+	/** Rectangles that cover the grid without overlap, in reading order of their first cell. */
+	areas: Area[]
 	padding: number
 	gap: number
 	borderWidth: number
 	radius: number
 	background: string
 	borderColor: string
+	/** Clockwise rotation of the whole grid around the image center, in degrees. */
+	rotation: number
+	/** Scale of the whole grid. 1 = the grid has the size of the image. */
+	zoom: number
+	/** Offset of the grid center from the image center, in image widths. */
+	x: number
+	/** Offset of the grid center from the image center, in image heights. */
+	y: number
 }
 
 export interface Project {
-	version: 1
+	version: 2
 	id: string
 	name: string
 	createdAt: string
 	updatedAt: string
-	big: BigPosition
-	style: Style
-	/** slots[0] is the 2x2 tile. slots[1..5] are the small tiles in reading order. */
+	layout: Layout
+	/** The template that was last applied or saved. Only a hint for the interface. */
+	templateId: string | null
+	/** slots[i] goes in layout.areas[i]. */
 	slots: Slot[]
 	images: ImageAsset[]
 }
@@ -67,39 +94,120 @@ export interface ProjectSummary {
 	name: string
 	updatedAt: string
 	hasPreview: boolean
+	format: Format
 }
 
-export const STYLE_LIMITS = {
+export interface Template {
+	id: string
+	name: string
+	updatedAt: string
+	layout: Layout
+	/** Built-in templates are part of the code. They cannot change. */
+	builtin?: boolean
+}
+
+export const LAYOUT_LIMITS = {
 	padding: { min: 0, max: 120, step: 1 },
 	gap: { min: 0, max: 80, step: 1 },
 	borderWidth: { min: 0, max: 40, step: 1 },
-	radius: { min: 0, max: 80, step: 1 }
+	radius: { min: 0, max: 80, step: 1 },
+	zoom: { min: 0.5, max: 4 },
+	offset: 1
 } as const
+
+export type StyleKey = 'padding' | 'gap' | 'borderWidth' | 'radius'
 
 export const ZOOM_MAX = 8
 
 export const defaultCrop = (): Crop => ({ zoom: 1, x: 0, y: 0, rotation: 0, flip: false })
 
-export const defaultStyle = (): Style => ({
+export const emptySlot = (): Slot => ({ imageId: null, crop: defaultCrop() })
+
+/** One 1x1 area for each cell, in reading order. */
+export function singleAreas(columns: number, rows: number): Area[] {
+	const areas: Area[] = []
+	for (let row = 0; row < rows; row++) {
+		for (let col = 0; col < columns; col++) areas.push({ col, row, cols: 1, rows: 1 })
+	}
+	return areas
+}
+
+/** Sorts the areas in reading order of their first cell. */
+export function sortAreas(areas: Area[]) {
+	return [...areas].sort((a, b) => a.row - b.row || a.col - b.col)
+}
+
+/** A grid with one big area of `size` x `size` cells at (col, row), and 1x1 areas elsewhere. */
+export function areasWithBig(
+	columns: number,
+	rows: number,
+	big: Area = { col: 0, row: 0, cols: 2, rows: 2 }
+): Area[] {
+	const inside = (col: number, row: number) =>
+		col >= big.col && col < big.col + big.cols && row >= big.row && row < big.row + big.rows
+	return sortAreas([
+		big,
+		...singleAreas(columns, rows).filter((area) => !inside(area.col, area.row))
+	])
+}
+
+const baseLayout = (): Omit<Layout, 'format' | 'columns' | 'rows' | 'areas'> => ({
 	padding: 24,
 	gap: 16,
 	borderWidth: 8,
 	radius: 0,
 	background: '#ffffff',
-	borderColor: '#f2efe9'
+	borderColor: '#f2efe9',
+	rotation: 0,
+	zoom: 1,
+	x: 0,
+	y: 0
 })
+
+export const BUILTIN_TEMPLATES: readonly Template[] = [
+	{
+		id: 'classic',
+		name: 'Classique 3 × 3',
+		updatedAt: '2026-12-20T00:00:00.000Z',
+		builtin: true,
+		layout: { ...baseLayout(), format: 'square', columns: 3, rows: 3, areas: areasWithBig(3, 3) }
+	},
+	{
+		id: 'grid',
+		name: 'Grille 3 × 3',
+		updatedAt: '2026-12-20T00:00:00.000Z',
+		builtin: true,
+		layout: { ...baseLayout(), format: 'square', columns: 3, rows: 3, areas: singleAreas(3, 3) }
+	},
+	{
+		id: 'portrait',
+		name: 'Portrait 3 × 4',
+		updatedAt: '2026-12-20T00:00:00.000Z',
+		builtin: true,
+		layout: {
+			...baseLayout(),
+			format: 'portrait',
+			columns: 3,
+			rows: 4,
+			areas: areasWithBig(3, 4)
+		}
+	}
+]
+
+export const defaultLayout = (): Layout => structuredClone(BUILTIN_TEMPLATES[0].layout)
 
 export function createProject(id: string, name = 'Sans titre'): Project {
 	const now = new Date().toISOString()
+	const layout = defaultLayout()
 	return {
-		version: 1,
+		version: 2,
 		id,
 		name,
 		createdAt: now,
 		updatedAt: now,
-		big: 'top-left',
-		style: defaultStyle(),
-		slots: Array.from({ length: SLOT_COUNT }, () => ({ imageId: null, crop: defaultCrop() })),
+		layout,
+		templateId: BUILTIN_TEMPLATES[0].id,
+		slots: layout.areas.map(emptySlot),
 		images: []
 	}
 }
@@ -109,6 +217,9 @@ const COLOR = /^#[0-9a-f]{6}$/i
 
 export const isId = (value: unknown): value is string =>
 	typeof value === 'string' && UUID.test(value)
+
+export const isTemplateId = (value: unknown): value is string =>
+	isId(value) || BUILTIN_TEMPLATES.some((template) => template.id === value)
 
 export const imageKey = (projectId: string, imageId: string) =>
 	`projects/${projectId}/images/${imageId}.jpg`
@@ -123,6 +234,10 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 function num(value: unknown, fallback: number, min: number, max: number) {
 	return typeof value === 'number' && Number.isFinite(value) ? clamp(value, min, max) : fallback
+}
+
+function int(value: unknown, fallback: number, min: number, max: number) {
+	return Math.round(num(value, fallback, min, max))
 }
 
 function str(value: unknown, fallback: string, max: number) {
@@ -144,20 +259,94 @@ function sanitizeCrop(value: unknown): Crop {
 	}
 }
 
+/** Keeps the valid areas that do not overlap, and fills the other cells with 1x1 areas. */
+function sanitizeAreas(value: unknown, columns: number, rows: number): Area[] {
+	const used = Array.from({ length: rows }, () => Array<boolean>(columns).fill(false))
+	const areas: Area[] = []
+	for (const item of Array.isArray(value) ? value.slice(0, columns * rows) : []) {
+		const raw = (item ?? {}) as Record<string, unknown>
+		const area = {
+			col: int(raw.col, -1, -1, columns - 1),
+			row: int(raw.row, -1, -1, rows - 1),
+			cols: int(raw.cols, 1, 1, columns),
+			rows: int(raw.rows, 1, 1, rows)
+		}
+		if (area.col < 0 || area.row < 0) continue
+		if (area.col + area.cols > columns || area.row + area.rows > rows) continue
+		let free = true
+		for (let r = area.row; r < area.row + area.rows; r++) {
+			for (let c = area.col; c < area.col + area.cols; c++) free &&= !used[r][c]
+		}
+		if (!free) continue
+		for (let r = area.row; r < area.row + area.rows; r++) {
+			for (let c = area.col; c < area.col + area.cols; c++) used[r][c] = true
+		}
+		areas.push(area)
+	}
+	for (let row = 0; row < rows; row++) {
+		for (let col = 0; col < columns; col++) {
+			if (!used[row][col]) areas.push({ col, row, cols: 1, rows: 1 })
+		}
+	}
+	return sortAreas(areas)
+}
+
+/** Validates untrusted layout data. Missing values come from `fallback`. */
+export function sanitizeLayout(value: unknown, fallback: Layout = defaultLayout()): Layout {
+	const raw = (value ?? {}) as Record<string, unknown>
+	const columns = int(raw.columns, fallback.columns, 1, MAX_GRID)
+	const rows = int(raw.rows, fallback.rows, 1, MAX_GRID)
+	const limits = LAYOUT_LIMITS
+	return {
+		format: raw.format === 'portrait' || raw.format === 'square' ? raw.format : fallback.format,
+		columns,
+		rows,
+		areas: sanitizeAreas(raw.areas ?? fallback.areas, columns, rows),
+		padding: num(raw.padding, fallback.padding, 0, limits.padding.max),
+		gap: num(raw.gap, fallback.gap, 0, limits.gap.max),
+		borderWidth: num(raw.borderWidth, fallback.borderWidth, 0, limits.borderWidth.max),
+		radius: num(raw.radius, fallback.radius, 0, limits.radius.max),
+		background: color(raw.background, fallback.background),
+		borderColor: color(raw.borderColor, fallback.borderColor),
+		rotation: normalizeAngle(num(raw.rotation, fallback.rotation, -1e6, 1e6)),
+		zoom: num(raw.zoom, fallback.zoom, limits.zoom.min, limits.zoom.max),
+		x: num(raw.x, fallback.x, -limits.offset, limits.offset),
+		y: num(raw.y, fallback.y, -limits.offset, limits.offset)
+	}
+}
+
+const LEGACY_BIG: Record<string, [number, number]> = {
+	'top-left': [0, 0],
+	'top-right': [1, 0],
+	'bottom-left': [0, 1],
+	'bottom-right': [1, 1]
+}
+
+/**
+ * Converts a version 1 project: a square 3x3 grid with one 2x2 area. Its style was in `style`,
+ * and slots[0] was the big area, then the small areas in reading order.
+ */
+function legacyLayout(raw: Record<string, unknown>): { layout: Layout; slots: unknown[] } {
+	const [col, row] = LEGACY_BIG[raw.big as string] ?? [0, 0]
+	const big = { col, row, cols: 2, rows: 2 }
+	const areas = areasWithBig(3, 3, big)
+	const style = (raw.style ?? {}) as Record<string, unknown>
+	const layout = sanitizeLayout({ ...style, format: 'square', columns: 3, rows: 3, areas })
+	const oldSlots = Array.isArray(raw.slots) ? raw.slots : []
+	const small = oldSlots.slice(1)
+	const slots = layout.areas.map((area) => (area.cols === 2 ? oldSlots[0] : small.shift()))
+	return { layout, slots }
+}
+
 /** Validates untrusted project data. Throws when the data is not usable. */
 export function sanitizeProject(value: unknown, id: string): Project {
 	if (!value || typeof value !== 'object') throw new Error('Invalid project')
 	const raw = value as Record<string, unknown>
 	const base = createProject(id)
-	const rawStyle = (raw.style ?? {}) as Record<string, unknown>
-	const style: Style = {
-		padding: num(rawStyle.padding, base.style.padding, 0, STYLE_LIMITS.padding.max),
-		gap: num(rawStyle.gap, base.style.gap, 0, STYLE_LIMITS.gap.max),
-		borderWidth: num(rawStyle.borderWidth, base.style.borderWidth, 0, STYLE_LIMITS.borderWidth.max),
-		radius: num(rawStyle.radius, base.style.radius, 0, STYLE_LIMITS.radius.max),
-		background: color(rawStyle.background, base.style.background),
-		borderColor: color(rawStyle.borderColor, base.style.borderColor)
-	}
+	const legacy = raw.version === 2 ? null : legacyLayout(raw)
+	const layout = legacy ? legacy.layout : sanitizeLayout(raw.layout)
+	const rawSlots = legacy ? legacy.slots : Array.isArray(raw.slots) ? raw.slots : []
+
 	const seen = new Set<string>()
 	const images: ImageAsset[] = []
 	for (const item of Array.isArray(raw.images) ? raw.images.slice(0, MAX_IMAGES) : []) {
@@ -170,8 +359,7 @@ export function sanitizeProject(value: unknown, id: string): Project {
 		images.push({ id: image.id, key: image.key, name: str(image.name, '', 200), width, height })
 	}
 	const placed = new Set<string>()
-	const rawSlots = Array.isArray(raw.slots) ? raw.slots : []
-	const slots: Slot[] = Array.from({ length: SLOT_COUNT }, (_, index) => {
+	const slots: Slot[] = layout.areas.map((_, index) => {
 		const slot = (rawSlots[index] ?? {}) as Record<string, unknown>
 		const imageId =
 			isId(slot.imageId) && seen.has(slot.imageId) && !placed.has(slot.imageId)
@@ -181,14 +369,27 @@ export function sanitizeProject(value: unknown, id: string): Project {
 		return { imageId, crop: imageId ? sanitizeCrop(slot.crop) : defaultCrop() }
 	})
 	return {
-		version: 1,
+		version: 2,
 		id,
 		name: str(raw.name, base.name, 120).trim() || base.name,
 		createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : base.createdAt,
 		updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : base.updatedAt,
-		big: BIG_POSITIONS.includes(raw.big as BigPosition) ? (raw.big as BigPosition) : 'top-left',
-		style,
+		layout,
+		templateId: legacy ? null : isTemplateId(raw.templateId) ? raw.templateId : null,
 		slots,
 		images
+	}
+}
+
+/** Validates untrusted template data. Throws when the data is not usable. */
+export function sanitizeTemplate(value: unknown, id: string): Template {
+	if (!value || typeof value !== 'object') throw new Error('Invalid template')
+	const raw = value as Record<string, unknown>
+	if (!raw.layout || typeof raw.layout !== 'object') throw new Error('Invalid template')
+	return {
+		id,
+		name: str(raw.name, '', 60).trim() || 'Sans titre',
+		updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
+		layout: sanitizeLayout(raw.layout)
 	}
 }
