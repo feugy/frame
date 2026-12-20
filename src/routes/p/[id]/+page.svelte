@@ -226,7 +226,9 @@
 		</div>
 	</header>
 
-	<!-- A click out of the composer and of the side panels clears the selection. -->
+	<!-- A click out of the composer and of the side panels clears the selection.
+	     The columns take the window height less the header (3rem and its 1px border) and the padding
+	     (2rem): no page scroll. -->
 	<main
 		class="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:items-start"
 		onpointerdown={(event) => {
@@ -237,7 +239,7 @@
 	>
 		<!-- Left: the images, then the templates. -->
 		<aside
-			class="order-2 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:order-1 lg:grid lg:h-[calc(100dvh-5rem)] lg:w-72 lg:grid-rows-[minmax(0,auto)_minmax(0,auto)] lg:content-start"
+			class="order-2 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:order-1 lg:grid lg:h-[calc(100dvh-5rem-1px)] lg:w-72 lg:grid-rows-[minmax(0,auto)_minmax(0,auto)] lg:content-start"
 		>
 			<!-- Two rows from 0 to the height of their content: the grid gives them the height in equal
 			     parts, and stops each one at its content. A small panel leaves its space to the other
@@ -252,7 +254,7 @@
 		</div>
 		<!-- Right: the settings of the selected slot, or of the grid without selection. -->
 		<aside
-			class="order-3 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:w-88"
+			class="order-3 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem-1px)] lg:w-88"
 		>
 			<div
 				class="min-h-0 flex-1 rounded-xl border border-neutral-200 bg-white p-4 lg:overflow-y-auto"
