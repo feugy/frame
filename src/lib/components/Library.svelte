@@ -49,7 +49,7 @@
 		{#if editor.doc.images.length === 0 && editor.uploading === 0}
 			<p class="flex flex-col items-center gap-2 py-4 text-center text-sm text-neutral-500">
 				<Images class="size-8 text-neutral-400" strokeWidth={1.5} />
-				Glissez des photos ici, ou cliquez sur l'icône.
+				Glissez des images ici ou dans les cases.
 			</p>
 		{:else}
 			<!-- Same cards as the template library: preview, then name. -->
