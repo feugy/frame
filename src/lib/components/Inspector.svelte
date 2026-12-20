@@ -1,21 +1,14 @@
 <script lang="ts">
 	import {
 		Crop,
-		Crosshair,
-		Expand,
 		FileImage,
-		CaretsToAxisDashedHorizontal,
-		CaretsToAxisDashedVertical,
 		ImageMinus,
 		ImagePlus,
 		LayoutGrid,
 		MousePointerClick,
-		RotateCcw,
 		RotateCw,
-		Shrink,
 		SlidersHorizontal,
 		Trash2,
-		Wand,
 		ZoomIn
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
@@ -23,6 +16,7 @@
 	import { ZOOM_MAX } from '#lib/project.ts'
 	import GroupTitle from './GroupTitle.svelte'
 	import NumberField from './NumberField.svelte'
+	import TransformGroup from './TransformGroup.svelte'
 	import LayoutPanel from './LayoutPanel.svelte'
 
 	let { editor }: { editor: Editor } = $props()
@@ -125,7 +119,7 @@
 						<GroupTitle
 							icon={Crop}
 							title="Cadrage"
-							help="Glissez l'image pour la déplacer dans sa case. Molette ou pincement pour zoomer. Rotation à deux doigts, ou ⌥ + ← / → (Maj : 0,1°). « Couvrir » remplit la case, « Ajuster » montre toute l'image, « Centrer » remet l'image au centre. Double-clic sur un curseur pour le remettre à zéro."
+							help="Glissez l'image pour la déplacer dans sa case. Molette ou pincement pour zoomer. Rotation à deux doigts, ou ⌥ + ← / → (Maj : 0,1°). Double-clic sur un curseur pour le remettre à zéro."
 						/>
 						<div class={ROW}>
 							<label class="contents">
@@ -188,73 +182,20 @@
 								oncommit={() => editor.commit()}
 							/>
 						</div>
-						<div class="grid grid-cols-3 gap-2 text-xs">
-							<button
-								type="button"
-								class="btn"
-								title="Zoom 100 % : l'image couvre toute la case"
-								onclick={() => editor.fill(index)}
-							>
-								<Expand class="size-4" /> Couvrir
-							</button>
-							<button
-								type="button"
-								class="btn"
-								title="L'image entière est visible dans la case"
-								onclick={() => editor.fit(index)}
-							>
-								<Shrink class="size-4" /> Ajuster
-							</button>
-							<button
-								type="button"
-								class="btn"
-								title="Remettre l'image au centre de la case, sans changer le zoom"
-								disabled={slot.crop.x === 0 && slot.crop.y === 0}
-								onclick={() => editor.centerImage(index)}
-							>
-								<Crosshair class="size-4" /> Centrer
-							</button>
-						</div>
 					</div>
 
-					<div class="mt-3 flex flex-col gap-3">
-						<GroupTitle icon={Wand} title="Transformation" />
-						<div class="grid grid-cols-2 gap-2 text-xs">
-							<button
-								type="button"
-								class="btn"
-								title="Tourner de 90° vers la gauche"
-								onclick={() => editor.rotateBy(index, -90)}
-							>
-								<RotateCcw class="size-4" /> −90°
-							</button>
-							<button
-								type="button"
-								class="btn"
-								title="Tourner de 90° vers la droite"
-								onclick={() => editor.rotateBy(index, 90)}
-							>
-								<RotateCw class="size-4" /> +90°
-							</button>
-							<button
-								type="button"
-								class={['btn', slot.crop.flip && 'btn-on']}
-								aria-pressed={slot.crop.flip}
-								title="Miroir horizontal : la gauche et la droite changent de place"
-								onclick={() => editor.flip(index, 'horizontal')}
-							>
-								<CaretsToAxisDashedVertical class="size-4" /> Miroir horizontal
-							</button>
-							<button
-								type="button"
-								class={['btn', slot.crop.flipY && 'btn-on']}
-								aria-pressed={slot.crop.flipY}
-								title="Miroir vertical : le haut et le bas changent de place"
-								onclick={() => editor.flip(index, 'vertical')}
-							>
-								<CaretsToAxisDashedHorizontal class="size-4" /> Miroir vertical
-							</button>
-						</div>
+					<div class="mt-3">
+						<TransformGroup
+							target="l'image"
+							container="la case"
+							flipped={{ horizontal: slot.crop.flip, vertical: slot.crop.flipY }}
+							centered={slot.crop.x === 0 && slot.crop.y === 0}
+							onrotate={(degrees) => editor.rotateBy(index, degrees)}
+							onflip={(axis) => editor.flip(index, axis)}
+							oncover={() => editor.fill(index)}
+							onfit={() => editor.fit(index)}
+							oncenter={() => editor.centerImage(index)}
+						/>
 					</div>
 				</div>
 			{/if}

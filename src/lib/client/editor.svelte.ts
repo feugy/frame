@@ -1,6 +1,22 @@
 import { SvelteMap } from 'svelte/reactivity'
-import { areaAt, mergeAreas, remapSlots, resizeArea, resizeAreas, splitArea } from '../grid'
-import { clampCrop, coverZoom, mirrorCrop, type Rect, rotateCrop, slotFrames } from '../layout'
+import {
+	areaAt,
+	mergeAreas,
+	mirrorLayout,
+	remapSlots,
+	resizeArea,
+	resizeAreas,
+	splitArea
+} from '../grid'
+import {
+	clampCrop,
+	coverZoom,
+	fitZoom,
+	mirrorCrop,
+	type Rect,
+	rotateCrop,
+	slotFrames
+} from '../layout'
 import {
 	type Area,
 	type Crop,
@@ -211,6 +227,32 @@ export class Editor {
 	/** Smallest zoom where the grid covers the image, and the grid in the center. */
 	coverGrid() {
 		this.setTransform({ zoom: coverZoom(this.doc.layout), x: 0, y: 0 })
+		this.commit()
+	}
+
+	/** Largest zoom where the whole grid is visible, and the grid in the center. */
+	fitGrid() {
+		this.setTransform({ zoom: fitZoom(this.doc.layout), x: 0, y: 0 })
+		this.commit()
+	}
+
+	rotateGridBy(degrees: number) {
+		this.setTransform({ rotation: this.doc.layout.rotation + degrees })
+		this.commit()
+	}
+
+	/** Mirrors the layout. Each image stays with its area, and the images do not change. */
+	mirrorGrid(axis: 'horizontal' | 'vertical') {
+		const layout = this.doc.layout
+		const result = mirrorLayout(layout.areas, this.doc.slots, layout.columns, layout.rows, axis)
+		const follow = (index: number | null) => {
+			const found = index === null ? -1 : result.order.indexOf(index)
+			return found >= 0 ? found : null
+		}
+		this.selected = follow(this.selected)
+		this.selectedArea = follow(this.selectedArea)
+		layout.areas = result.areas
+		this.doc.slots = result.slots
 		this.commit()
 	}
 

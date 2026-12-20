@@ -4,6 +4,7 @@ import {
 	canvasSize,
 	clampCrop,
 	coverZoom,
+	fitZoom,
 	innerRect,
 	minZoom,
 	mirrorCrop,
@@ -94,6 +95,14 @@ describe('coverZoom', () => {
 		const portrait = layout({ format: 'portrait', rotation: 90 })
 		// A 1080 x 1350 grid turned by 90° must grow to 1350 / 1080 in both directions.
 		expect(coverZoom(portrait)).toBeCloseTo(1350 / 1080)
+	})
+})
+
+describe('fitZoom', () => {
+	it('is 1 without rotation, and keeps the turned grid inside the image', () => {
+		expect(fitZoom(layout())).toBeCloseTo(1)
+		expect(fitZoom(layout({ rotation: 45 }))).toBeCloseTo(1 / Math.SQRT2)
+		expect(fitZoom(layout({ format: 'portrait', rotation: 90 }))).toBeCloseTo(1080 / 1350)
 	})
 })
 

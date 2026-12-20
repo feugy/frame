@@ -58,6 +58,15 @@ export function coverZoom(layout: Layout) {
 	return Math.max((width * c + height * s) / width, (width * s + height * c) / height)
 }
 
+/** Largest global zoom at which the whole rotated grid stays inside the image. */
+export function fitZoom(layout: Layout) {
+	const { width, height } = canvasSize(layout)
+	const angle = (layout.rotation * Math.PI) / 180
+	const c = Math.abs(Math.cos(angle))
+	const s = Math.abs(Math.sin(angle))
+	return Math.min(width / (width * c + height * s), height / (width * s + height * c))
+}
+
 /**
  * Global transform of the grid: the grid turns and scales around its center, and its center
  * moves by (x, y) image sizes from the image center.

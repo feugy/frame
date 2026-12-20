@@ -4,6 +4,7 @@ import {
 	canResizeArea,
 	expandSelection,
 	mergeAreas,
+	mirrorLayout,
 	remapSlots,
 	resizeArea,
 	resizeAreas,
@@ -144,5 +145,31 @@ describe('canResizeArea', () => {
 	it('accepts a size that contains a whole merged area, and refuses the grid edge', () => {
 		expect(canResizeArea(areas, left, 3, 2, 3, 3)).toBe(true)
 		expect(canResizeArea(areas, 0, 4, 1, 3, 3)).toBe(false)
+	})
+})
+
+describe('mirrorLayout', () => {
+	const areas = areasWithBig(3, 3)
+	const slots = areas.map((_, index) => slot(index === 0 ? 'big' : `s${index}`))
+
+	it('moves the big area to the right, and each image with its area', () => {
+		const result = mirrorLayout(areas, slots, 3, 3, 'horizontal')
+		expectTiling(result.areas, 3, 3)
+		const big = result.areas.findIndex((area) => area.cols === 2)
+		expect(result.areas[big]).toEqual({ col: 1, row: 0, cols: 2, rows: 2 })
+		expect(result.slots[big].imageId).toBe('big')
+		// The small area at the top right (s1) moves to the top left.
+		expect(result.areas[0]).toEqual({ col: 0, row: 0, cols: 1, rows: 1 })
+		expect(result.slots[0].imageId).toBe('s1')
+		expect(result.order[0]).toBe(1)
+	})
+
+	it('moves the big area down with a vertical mirror, and twice gives the start', () => {
+		const once = mirrorLayout(areas, slots, 3, 3, 'vertical')
+		const big = once.areas.findIndex((area) => area.cols === 2)
+		expect(once.areas[big]).toEqual({ col: 0, row: 1, cols: 2, rows: 2 })
+		const twice = mirrorLayout(once.areas, once.slots, 3, 3, 'vertical')
+		expect(twice.areas).toEqual(areas)
+		expect(twice.slots.map((s) => s.imageId)).toEqual(slots.map((s) => s.imageId))
 	})
 })

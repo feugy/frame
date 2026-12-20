@@ -2,8 +2,6 @@
 	import {
 		BookmarkPlus,
 		Crop,
-		Crosshair,
-		Expand,
 		Grid3x3,
 		LayoutTemplate,
 		Minus,
@@ -29,6 +27,7 @@
 	import GroupTitle from './GroupTitle.svelte'
 	import LayoutPreview from './LayoutPreview.svelte'
 	import NumberField from './NumberField.svelte'
+	import TransformGroup from './TransformGroup.svelte'
 
 	let { editor }: { editor: Editor } = $props()
 
@@ -203,7 +202,7 @@
 		<GroupTitle
 			icon={Crop}
 			title="Cadrage"
-			help="Zoom et rotation de toute la grille. Les bords de l'image coupent la grille. Sur l'aperçu : ⌥ ou Espace + glisser pour déplacer la grille, ⌥ + molette pour la zoomer. « Couvrir » choisit le plus petit zoom qui remplit l'image. Double-clic sur un curseur pour le remettre à zéro."
+			help="Zoom et rotation de toute la grille. Les bords de l'image coupent la grille. Sur l'aperçu : ⌥ ou Espace + glisser pour déplacer la grille, ⌥ + molette pour la zoomer. Double-clic sur un curseur pour le remettre à zéro."
 		/>
 		<div class="flex flex-col gap-3">
 			<div class={ICON_ROW}>
@@ -271,27 +270,20 @@
 					oncommit={() => editor.commit()}
 				/>
 			</div>
-			<div class="grid grid-cols-2 gap-2 text-xs">
-				<button
-					type="button"
-					class="btn"
-					title="Plus petit zoom où la grille remplit toute l'image"
-					onclick={() => editor.coverGrid()}
-				>
-					<Expand class="size-4" /> Couvrir
-				</button>
-				<button
-					type="button"
-					class="btn"
-					title="Remettre la grille au centre"
-					disabled={layout.x === 0 && layout.y === 0}
-					onclick={() => editor.centerGrid()}
-				>
-					<Crosshair class="size-4" /> Centrer
-				</button>
-			</div>
 		</div>
 	</section>
+
+	<TransformGroup
+		target="la grille"
+		container="l'image"
+		help="Les miroirs retournent la disposition des cases : chaque photo suit sa case, sans être retournée. « Couvrir » choisit le plus petit zoom où la grille remplit l'image, « Ajuster » le plus grand zoom où toute la grille reste visible."
+		centered={layout.x === 0 && layout.y === 0}
+		onrotate={(degrees) => editor.rotateGridBy(degrees)}
+		onflip={(axis) => editor.mirrorGrid(axis)}
+		oncover={() => editor.coverGrid()}
+		onfit={() => editor.fitGrid()}
+		oncenter={() => editor.centerGrid()}
+	/>
 
 	<section class="flex flex-col gap-3">
 		<GroupTitle

@@ -151,3 +151,31 @@ export function canResizeArea(
 		(other, i) => i === index || !intersects(other, target) || inside(other, target)
 	)
 }
+
+/**
+ * Mirrors the layout: "horizontal" changes left and right, "vertical" changes top and bottom.
+ * Each slot stays with its area. Returns the areas in reading order, and the slots in the same order.
+ */
+export function mirrorLayout(
+	areas: Area[],
+	slots: Slot[],
+	gridColumns: number,
+	gridRows: number,
+	axis: 'horizontal' | 'vertical'
+): { areas: Area[]; slots: Slot[]; order: number[] } {
+	const items = areas.map((area, index) => ({
+		area:
+			axis === 'horizontal'
+				? { ...area, col: gridColumns - area.col - area.cols }
+				: { ...area, row: gridRows - area.row - area.rows },
+		slot: slots[index] ?? emptySlot(),
+		index
+	}))
+	items.sort((a, b) => a.area.row - b.area.row || a.area.col - b.area.col)
+	return {
+		areas: items.map((item) => item.area),
+		slots: items.map((item) => item.slot),
+		/** order[i] is the old index of the new area i. */
+		order: items.map((item) => item.index)
+	}
+}
