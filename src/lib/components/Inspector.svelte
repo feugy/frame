@@ -6,7 +6,7 @@
 		PaintBucket,
 		RotateCw,
 		SlidersHorizontal,
-		Trash2,
+		X,
 		ZoomIn
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
@@ -70,21 +70,7 @@
 				<GroupTitle
 					icon={SlidersHorizontal}
 					title={selected === null ? 'Case' : `Case ${selected + 1}`}
-				>
-					{#snippet actions()}
-						{#if selected !== null && slot?.imageId}
-							<button
-								type="button"
-								class="flex size-6 items-center justify-center rounded-full text-neutral-400 hover:bg-red-50 hover:text-red-700"
-								aria-label="Retirer l'image de la case"
-								title="Retirer l'image de la case (elle reste dans la bibliothèque)"
-								onclick={() => selected !== null && editor.clearSlot(selected)}
-							>
-								<Trash2 class="size-4" />
-							</button>
-						{/if}
-					{/snippet}
-				</GroupTitle>
+				/>
 			</div>
 			{#if !slot.imageId || !asset}
 				<div class="flex items-center gap-2">
@@ -105,6 +91,15 @@
 						<span class="min-w-0 flex-1 truncate text-sm text-neutral-700" title={image.name}>
 							{image.name || 'Image sans nom'}
 						</span>
+						<button
+							type="button"
+							class="flex size-6 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-red-50 hover:text-red-700"
+							aria-label="Retirer l'image de la case"
+							title="Retirer l'image de la case (elle reste dans la bibliothèque)"
+							onclick={() => editor.clearSlot(index)}
+						>
+							<X class="size-4" />
+						</button>
 					</div>
 					{@render fillRow(index, slot.fill)}
 
