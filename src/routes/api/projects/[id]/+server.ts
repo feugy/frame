@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit'
-import { deleteProject, loadProject, saveProject } from '#lib/server/projects.ts'
+import { deleteProject, loadProject, renameProject, saveProject } from '#lib/server/projects.ts'
 import type { RequestHandler } from './$types'
 
 const MAX_PROJECT_BYTES = 256 * 1024
@@ -21,6 +21,17 @@ export const PUT: RequestHandler = async ({ params, request }) => {
 		if (cause instanceof Error && cause.message === 'Invalid project') error(400, 'Projet invalide')
 		throw cause
 	}
+}
+
+/** Renames the project: `{ "name": "…" }`. */
+export const PATCH: RequestHandler = async ({ params, request }) => {
+	let data: { name?: unknown }
+	try {
+		data = await request.json()
+	} catch {
+		error(400, 'JSON invalide')
+	}
+	return Response.json(await renameProject(params.id, data?.name))
 }
 
 export const DELETE: RequestHandler = async ({ params }) => {

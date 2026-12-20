@@ -5,10 +5,12 @@
 		Image as ImageIcon,
 		LoaderCircle,
 		LogOut,
+		Pencil,
 		Plus,
 		Trash2
 	} from '@lucide/svelte'
 	import logo from '#lib/assets/favicon.svg'
+	import CardMenu, { MENU_ITEM, MENU_ITEM_DANGER } from '#lib/components/CardMenu.svelte'
 	import { goto, refreshAll } from '$app/navigation'
 	import type { PageProps } from './$types'
 
@@ -42,6 +44,30 @@
 		const response = await fetch(`/api/projects/${id}`, { method: 'DELETE' })
 		if (!response.ok) errorMessage = `Suppression impossible (${response.status})`
 		await refreshAll()
+	}
+
+	/** Project with the name in edition, and the edited name. */
+	let renaming = $state<string | null>(null)
+	let draft = $state('')
+
+	async function endRename(id: string, name: string, keep: boolean) {
+		if (renaming !== id) return
+		renaming = null
+		const value = draft.trim()
+		if (!keep || !value || value === name) return
+		const response = await fetch(`/api/projects/${id}`, {
+			method: 'PATCH',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ name: value })
+		})
+		if (!response.ok) errorMessage = `Renommage impossible (${response.status})`
+		await refreshAll()
+	}
+
+	/** Focus and select the name field when it shows. */
+	const focusName = (node: HTMLInputElement) => {
+		node.focus()
+		node.select()
 	}
 
 	const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
@@ -103,7 +129,7 @@
 				</button>
 			</li>
 			{#each data.projects as project (project.id)}
-				<li class="group relative overflow-hidden rounded-xl border border-neutral-200 bg-white">
+				<li class="relative overflow-hidden rounded-xl border border-neutral-200 bg-white">
 					<a href="/p/{project.id}" class="block">
 						<div class="flex aspect-square items-center justify-center bg-neutral-200">
 							{#if project.hasPreview}
@@ -122,23 +148,72 @@
 								<ImageIcon class="size-8 text-neutral-400" strokeWidth={1.5} />
 							{/if}
 						</div>
-						<div class="px-3 py-2">
-							<p class="truncate text-sm font-medium text-neutral-900">{project.name}</p>
-							<p class="flex items-center gap-1 text-xs text-neutral-500">
-								<Clock class="size-3" />
-								{dateFormat.format(new Date(project.updatedAt))}
-							</p>
-						</div>
 					</a>
-					<button
-						type="button"
-						aria-label="Supprimer {project.name}"
-						title="Supprimer"
-						class="absolute top-2 right-2 hidden size-7 items-center justify-center rounded-full bg-black/60 text-sm text-white group-hover:flex focus:flex"
-						onclick={() => remove(project.id, project.name)}
-					>
-						<Trash2 class="size-3.5" />
-					</button>
+					{#snippet date()}
+						<p class="flex items-center gap-1 text-xs text-neutral-500">
+							<Clock class="size-3" />
+							{dateFormat.format(new Date(project.updatedAt))}
+						</p>
+					{/snippet}
+					<!-- Space at the right for the menu button. -->
+					{#if renaming === project.id}
+						<div class="py-2 pr-9 pl-3">
+							<input
+								type="text"
+								aria-label="Nom du projet"
+								maxlength="120"
+								class="-mx-1 w-full rounded border-sky-500 px-1 py-0 text-sm font-medium"
+								bind:value={draft}
+								{@attach focusName}
+								onkeydown={(event) => {
+									if (event.key === 'Enter') endRename(project.id, project.name, true)
+									if (event.key === 'Escape') endRename(project.id, project.name, false)
+								}}
+								onblur={() => endRename(project.id, project.name, true)}
+							/>
+							{@render date()}
+						</div>
+					{:else}
+						<a href="/p/{project.id}" class="block py-2 pr-9 pl-3" tabindex="-1">
+							<p class="truncate text-sm font-medium text-neutral-900">{project.name}</p>
+							{@render date()}
+						</a>
+					{/if}
+					<!-- Same menu as the image and template cards. -->
+					<div class="absolute right-2 bottom-2.5 flex">
+						<CardMenu
+							label="Actions pour « {project.name} »"
+							firstColumn={false}
+							width={160}
+							buttonClass="flex size-5 shrink-0 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+						>
+							{#snippet children(close)}
+								<button
+									type="button"
+									role="menuitem"
+									class={MENU_ITEM}
+									onclick={() => {
+										close()
+										renaming = project.id
+										draft = project.name
+									}}
+								>
+									<Pencil class="size-3.5 shrink-0" /> Renommer
+								</button>
+								<button
+									type="button"
+									role="menuitem"
+									class={MENU_ITEM_DANGER}
+									onclick={() => {
+										close()
+										remove(project.id, project.name)
+									}}
+								>
+									<Trash2 class="size-3.5 shrink-0" /> Supprimer
+								</button>
+							{/snippet}
+						</CardMenu>
+					</div>
 				</li>
 			{/each}
 		</ul>

@@ -56,6 +56,17 @@ export async function saveProject(id: string, data: unknown): Promise<Project> {
 	return project
 }
 
+/** Changes the name only. It does not remove the orphan images (an editor can have new uploads). */
+export async function renameProject(id: string, name: unknown): Promise<Project> {
+	const project = await loadProject(id)
+	const clean = typeof name === 'string' ? name.trim().slice(0, 120) : ''
+	if (!clean) error(400, 'Nom invalide')
+	project.name = clean
+	project.updatedAt = new Date().toISOString()
+	await writeProject(project)
+	return project
+}
+
 async function removeOrphanImages(project: Project) {
 	const used = new Set(project.images.map((image) => image.key))
 	const limit = Date.now() - ORPHAN_GRACE_MS
