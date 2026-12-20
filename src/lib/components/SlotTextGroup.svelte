@@ -2,7 +2,6 @@
 	import {
 		Bold,
 		Italic,
-		Minus,
 		Pilcrow,
 		Plus,
 		TextAlignCenter,
@@ -26,7 +25,7 @@
 	const ROW =
 		'grid grid-cols-[minmax(0,8.5rem)_minmax(4rem,1fr)_4rem] items-center gap-x-3 gap-y-3 text-sm'
 
-	/** Step of the size buttons, in pixels. */
+	/** Step of the size field arrows, in pixels. */
 	const SIZE_STEP = 2
 
 	type NumberKey = 'lineHeight' | 'letterSpacing' | 'padding'
@@ -63,12 +62,6 @@
 	function apply(change: Partial<SlotText>) {
 		editor.setText(index, change)
 		editor.commit()
-	}
-
-	function resize(delta: number) {
-		if (!text) return
-		const { min, max } = TEXT_LIMITS.size
-		apply({ size: Math.min(max, Math.max(min, text.size + delta)) })
 	}
 
 	/** The pointer down on the button would end the edition (blur): keep the focus in the text. */
@@ -151,43 +144,29 @@
 					<option value={key} style:font-family={font.family}>{font.label}</option>
 				{/each}
 			</select>
-			<div class="flex shrink-0 items-center gap-1">
-				<button
-					type="button"
-					class="btn px-1.5 py-1"
-					aria-label="Réduire la taille"
-					title="Réduire la taille ({SIZE_STEP} px)"
-					disabled={text.size <= TEXT_LIMITS.size.min}
-					onpointerdown={keepFocus}
-					onclick={() => resize(-SIZE_STEP)}
-				>
-					<Minus class="size-3.5" />
-				</button>
-				<div class="w-16">
-					<NumberField
-						label="Taille du texte"
-						unit="px"
-						value={text.size}
-						min={TEXT_LIMITS.size.min}
-						max={TEXT_LIMITS.size.max}
-						step={SIZE_STEP}
-						shiftStep={SIZE_STEP * 5}
-						oninput={(size) => editor.setText(index, { size })}
-						oncommit={() => editor.commit()}
-					/>
-				</div>
-				<button
-					type="button"
-					class="btn px-1.5 py-1"
-					aria-label="Augmenter la taille"
-					title="Augmenter la taille ({SIZE_STEP} px)"
-					disabled={text.size >= TEXT_LIMITS.size.max}
-					onpointerdown={keepFocus}
-					onclick={() => resize(SIZE_STEP)}
-				>
-					<Plus class="size-3.5" />
-				</button>
-			</div>
+			<!-- A native number field: the browser shows its arrows. -->
+			<label class="flex shrink-0 items-center gap-1 text-xs text-neutral-500">
+				<input
+					type="number"
+					aria-label="Taille du texte (px)"
+					min={TEXT_LIMITS.size.min}
+					max={TEXT_LIMITS.size.max}
+					step={SIZE_STEP}
+					value={text.size}
+					class="w-18 rounded-md border-neutral-300 py-1 text-right text-sm text-neutral-900 tabular-nums"
+					oninput={(event) => {
+						const size = Number(event.currentTarget.value)
+						const { min, max } = TEXT_LIMITS.size
+						if (event.currentTarget.value && size >= min && size <= max)
+							editor.setText(index, { size })
+					}}
+					onchange={(event) => {
+						editor.commit()
+						event.currentTarget.value = String(text.size)
+					}}
+				/>
+				px
+			</label>
 		</div>
 
 		<div class="flex items-center gap-2">

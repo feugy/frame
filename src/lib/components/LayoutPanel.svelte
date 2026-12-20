@@ -2,10 +2,8 @@
 	import {
 		Crop,
 		Grid3x3,
-		Minus,
 		Palette,
 		PaintBucket,
-		Plus,
 		RectangleVertical,
 		RotateCw,
 		Square,
@@ -46,31 +44,25 @@
 	]
 </script>
 
-{#snippet stepper(label: string, value: number, onchange: (value: number) => void)}
-	<div class="flex items-center justify-between gap-2 text-sm">
+{#snippet count(label: string, value: number, onchange: (value: number) => void)}
+	<label class="flex items-center justify-between gap-2 text-sm">
 		<span class="text-neutral-700">{label}</span>
-		<div class="flex items-center gap-1">
-			<button
-				type="button"
-				class="btn px-1.5 py-1"
-				aria-label="{label} : moins"
-				disabled={value <= 1}
-				onclick={() => onchange(value - 1)}
-			>
-				<Minus class="size-3.5" />
-			</button>
-			<span class="w-5 text-center tabular-nums">{value}</span>
-			<button
-				type="button"
-				class="btn px-1.5 py-1"
-				aria-label="{label} : plus"
-				disabled={value >= MAX_GRID}
-				onclick={() => onchange(value + 1)}
-			>
-				<Plus class="size-3.5" />
-			</button>
-		</div>
-	</div>
+		<!-- A native number field: the browser shows its arrows. The grid changes on validation. -->
+		<input
+			type="number"
+			min="1"
+			max={MAX_GRID}
+			step="1"
+			{value}
+			class="w-16 rounded-md border-neutral-300 py-1 text-right text-sm tabular-nums"
+			onchange={(event) => {
+				const number = Math.round(Number(event.currentTarget.value))
+				if (Number.isFinite(number) && number >= 1) onchange(Math.min(MAX_GRID, number))
+				// Show the value of the grid (it can differ: empty field, out of the limits).
+				event.currentTarget.value = String(Math.min(MAX_GRID, Math.max(1, number || value)))
+			}}
+		/>
+	</label>
 {/snippet}
 
 <div class="flex flex-col gap-7">
@@ -97,10 +89,8 @@
 					{/each}
 				</div>
 			</div>
-			{@render stepper('Colonnes', layout.columns, (value) =>
-				editor.setGridSize(value, layout.rows)
-			)}
-			{@render stepper('Lignes', layout.rows, (value) => editor.setGridSize(layout.columns, value))}
+			{@render count('Colonnes', layout.columns, (value) => editor.setGridSize(value, layout.rows))}
+			{@render count('Lignes', layout.rows, (value) => editor.setGridSize(layout.columns, value))}
 		</div>
 	</section>
 
