@@ -55,9 +55,13 @@ function drawText(ctx: Context, text: SlotText, frame: Rect, unit: number) {
 	if ('letterSpacing' in ctx) ctx.letterSpacing = `${text.letterSpacing * unit}px`
 	ctx.fillStyle = text.color
 	ctx.textAlign = 'left'
-	ctx.textBaseline = 'middle'
+	// Same vertical place as CSS (the editable text): the font box (ascent + descent) is centered
+	// in the line, so the baseline is (ascent - descent) / 2 under the middle of the line.
+	ctx.textBaseline = 'alphabetic'
+	const metrics = ctx.measureText('')
+	const baseline = (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2
 	for (const line of layoutText(text, frame, unit, (value) => ctx.measureText(value).width)) {
-		ctx.fillText(line.text, line.x, line.y)
+		ctx.fillText(line.text, line.x, line.y + baseline)
 	}
 	ctx.restore()
 }
