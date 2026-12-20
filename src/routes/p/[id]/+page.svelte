@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { beforeNavigate } from '$app/navigation'
+	import { beforeNavigate, goto } from '$app/navigation'
+	import { page } from '$app/state'
 	import {
 		ArrowLeft,
 		CircleAlert,
@@ -15,6 +16,7 @@
 	import ExportPanel from '#lib/components/ExportPanel.svelte'
 	import Inspector from '#lib/components/Inspector.svelte'
 	import Library from '#lib/components/Library.svelte'
+	import TemplateLibrary from '#lib/components/TemplateLibrary.svelte'
 	import { Editor } from '#lib/client/editor.svelte.ts'
 	import { FORMATS } from '#lib/project.ts'
 	import { DragState, type DragSource, type DropTarget } from '#lib/client/drag.svelte.ts'
@@ -47,7 +49,7 @@
 
 	/** The composition fits in the window height, for both formats. */
 	const maxWidth = $derived(
-		`min(100%, calc((100dvh - 13rem) / ${FORMATS[editor.doc.layout.format].ratio}))`
+		`min(100%, calc((100dvh - 7rem) / ${FORMATS[editor.doc.layout.format].ratio}))`
 	)
 
 	let fileInput = $state<HTMLInputElement>()
@@ -120,7 +122,26 @@
 		}
 	}
 
+	// The edit mode is in the URL anchor, so it stays after a reload and in the history.
+	const MODE_HASH = { image: '#image', layout: '#mise-en-page' } as const
+	const modeOf = (hash: string) => (hash === MODE_HASH.layout ? 'layout' : 'image')
+
+	$effect(() => {
+		editor.setMode(modeOf(page.url.hash))
+	})
+
+	$effect(() => {
+		// Always show the mode in the URL.
+		if (!page.url.hash) goto(MODE_HASH.image, { replace: true, reset: false })
+	})
+
+	function selectMode(mode: 'image' | 'layout') {
+		if (editor.mode !== mode) goto(MODE_HASH[mode], { reset: false })
+	}
+
 	beforeNavigate((navigation) => {
+		// A change of mode stays on the same page: nothing is lost.
+		if (navigation.to?.url.pathname === page.url.pathname && !navigation.willUnload) return
 		if (!editor.dirty) return
 		if (navigation.willUnload) {
 			navigation.cancel()
@@ -241,23 +262,29 @@
 	</header>
 
 	<main class="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:items-start">
-		<div class="flex min-w-0 flex-1 flex-col items-center gap-4">
+		<!-- Left: the library of the current mode (images or templates). -->
+		<aside
+			class="order-2 w-full shrink-0 lg:sticky lg:top-16 lg:order-1 lg:max-h-[calc(100dvh-5rem)] lg:w-72 lg:overflow-y-auto"
+		>
+			{#if editor.mode === 'image'}
+				<Library {editor} {drag} onadd={() => pick(null)} />
+			{:else}
+				<TemplateLibrary {editor} />
+			{/if}
+		</aside>
+		<div class="order-1 flex min-w-0 flex-1 flex-col items-center lg:order-2">
 			<div class="w-full min-w-72" style:max-width={maxWidth}>
 				<Composer {editor} {drag} onpick={pick} />
 			</div>
-			{#if editor.mode === 'image'}
-				<div class="w-full min-w-72" style:max-width={maxWidth}>
-					<Library {editor} {drag} onadd={() => pick(null)} />
-				</div>
-			{/if}
 		</div>
+		<!-- Right: the settings, and the export in image mode. -->
 		<aside
-			class="flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:w-88"
+			class="order-3 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:w-88"
 		>
 			<div
 				class="min-h-0 flex-1 rounded-xl border border-neutral-200 bg-white p-4 lg:overflow-y-auto"
 			>
-				<Inspector {editor} />
+				<Inspector {editor} onmode={selectMode} />
 			</div>
 			{#if editor.mode === 'image'}
 				<div class="shrink-0 rounded-xl border border-neutral-200 bg-white p-4">

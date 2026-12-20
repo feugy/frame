@@ -19,7 +19,13 @@
 	import TransformGroup from './TransformGroup.svelte'
 	import LayoutPanel from './LayoutPanel.svelte'
 
-	let { editor }: { editor: Editor } = $props()
+	interface Props {
+		editor: Editor
+		/** Changes the edit mode (the page keeps it in the URL). */
+		onmode: (mode: 'image' | 'layout') => void
+	}
+
+	let { editor, onmode }: Props = $props()
 
 	const doc = $derived(editor.doc)
 	const selected = $derived(editor.selected)
@@ -60,7 +66,7 @@
 						? 'bg-white text-neutral-900 shadow-sm'
 						: 'text-neutral-500 hover:text-neutral-800'
 				]}
-				onclick={() => editor.setMode(item.key)}
+				onclick={() => onmode(item.key)}
 			>
 				<item.icon class="size-4" />
 				{item.label}

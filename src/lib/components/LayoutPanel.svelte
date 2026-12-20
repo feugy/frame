@@ -1,38 +1,25 @@
 <script lang="ts">
 	import {
-		BookmarkPlus,
 		Crop,
 		Grid3x3,
-		LayoutTemplate,
 		Minus,
 		Palette,
 		PaintBucket,
 		Plus,
 		RectangleVertical,
 		RotateCw,
-		Save,
 		Square,
-		Trash2,
 		ZoomIn
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
-	import {
-		FORMATS,
-		type Format,
-		LAYOUT_LIMITS,
-		MAX_GRID,
-		type StyleKey,
-		type Template
-	} from '#lib/project.ts'
+	import { FORMATS, type Format, LAYOUT_LIMITS, MAX_GRID, type StyleKey } from '#lib/project.ts'
 	import GroupTitle from './GroupTitle.svelte'
-	import LayoutPreview from './LayoutPreview.svelte'
 	import NumberField from './NumberField.svelte'
 	import TransformGroup from './TransformGroup.svelte'
 
 	let { editor }: { editor: Editor } = $props()
 
 	const layout = $derived(editor.doc.layout)
-	const current = $derived(editor.template)
 
 	/** Icon, slider, value. */
 	const ICON_ROW =
@@ -57,24 +44,6 @@
 		{ key: 'square', icon: Square },
 		{ key: 'portrait', icon: RectangleVertical }
 	]
-
-	function saveAs() {
-		const name = prompt(
-			'Nom du nouveau modèle :',
-			current && !current.builtin ? `${current.name} (copie)` : ''
-		)
-		if (name?.trim()) editor.saveTemplate(name.trim())
-	}
-
-	function overwrite(template: Template) {
-		if (confirm(`Remplacer le modèle « ${template.name} » par la mise en page actuelle ?`))
-			editor.overwriteTemplate(template)
-	}
-
-	function remove(template: Template) {
-		if (confirm(`Supprimer le modèle « ${template.name} » ? Les projets ne changent pas.`))
-			editor.deleteTemplate(template)
-	}
 </script>
 
 {#snippet stepper(label: string, value: number, onchange: (value: number) => void)}
@@ -105,69 +74,6 @@
 {/snippet}
 
 <div class="flex flex-col gap-7">
-	<section class="flex flex-col gap-3">
-		<GroupTitle icon={LayoutTemplate} title="Modèle" />
-		<ul class="grid grid-cols-3 gap-2">
-			{#each editor.templates as template (template.id)}
-				{@const active = template.id === editor.doc.templateId}
-				<li class="group relative">
-					<button
-						type="button"
-						title="Appliquer « {template.name} »"
-						class={[
-							'flex w-full flex-col gap-1 rounded-md border-2 bg-white p-1 text-left',
-							active ? 'border-sky-500' : 'border-neutral-200 hover:border-neutral-400'
-						]}
-						onclick={() => editor.applyTemplate(template)}
-					>
-						<span class="flex h-16 items-center justify-center">
-							<LayoutPreview layout={template.layout} />
-						</span>
-						<span class="flex items-center gap-1 text-[11px] leading-tight text-neutral-700">
-							<span class="truncate">{template.name}</span>
-							{#if active && editor.layoutChanged}
-								<span
-									class="size-1.5 shrink-0 rounded-full bg-amber-500"
-									title="La mise en page a changé depuis ce modèle"
-								></span>
-							{/if}
-						</span>
-					</button>
-					{#if !template.builtin}
-						<button
-							type="button"
-							aria-label="Supprimer le modèle {template.name}"
-							title="Supprimer le modèle"
-							class="absolute -top-1.5 -right-1.5 hidden size-5 items-center justify-center rounded-full bg-neutral-800 text-white group-hover:flex focus:flex"
-							onclick={() => remove(template)}
-						>
-							<Trash2 class="size-3" />
-						</button>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-		<div class="grid grid-cols-2 gap-2 text-xs">
-			<button type="button" class="btn" onclick={saveAs}>
-				<BookmarkPlus class="size-4" /> Nouveau modèle
-			</button>
-			<button
-				type="button"
-				class="btn"
-				title={current && !current.builtin
-					? `Enregistrer la mise en page dans « ${current.name} »`
-					: 'Les modèles intégrés ne changent pas'}
-				disabled={!current || current.builtin || !editor.layoutChanged}
-				onclick={() => current && overwrite(current)}
-			>
-				<Save class="size-4" />
-				<span class="truncate">
-					Écraser {current && !current.builtin ? `« ${current.name} »` : ''}
-				</span>
-			</button>
-		</div>
-	</section>
-
 	<section class="flex flex-col gap-3">
 		<GroupTitle
 			icon={Grid3x3}

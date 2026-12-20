@@ -23,7 +23,7 @@
 			: 'border-neutral-200'
 	]}
 >
-	<div class="mb-2 flex items-center justify-between gap-2">
+	<div class="mb-3 flex flex-col gap-2">
 		<h2 class="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-800">
 			<Images class="size-4 text-neutral-500" />
 			Images
@@ -33,7 +33,7 @@
 		</h2>
 		<button
 			type="button"
-			class="inline-flex items-center gap-1.5 rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
+			class="inline-flex items-center justify-center gap-1.5 rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
 			disabled={editor.doc.images.length >= MAX_IMAGES}
 			onclick={onadd}
 		>
@@ -48,7 +48,7 @@
 			Ajoutez 6 images, ou déposez-les sur la grille.
 		</p>
 	{:else}
-		<ul class="flex flex-wrap gap-2">
+		<ul class="grid grid-cols-3 gap-2">
 			{#each editor.doc.images as image (image.id)}
 				{@const slot = editor.slotOf(image.id)}
 				<li class="group relative">
@@ -58,7 +58,7 @@
 							? `${image.name} - case ${slot + 1}. Glisser vers une case pour la déplacer.`
 							: `${image.name} - non placée. Glisser vers une case.`}
 						class={[
-							'block size-16 touch-none overflow-hidden rounded-md border-2 bg-neutral-100',
+							'block aspect-square w-full touch-none overflow-hidden rounded-md border-2 bg-neutral-100',
 							slot >= 0 ? 'border-sky-500' : 'border-transparent opacity-70 hover:opacity-100'
 						]}
 						onpointerdown={(event) =>
@@ -93,7 +93,7 @@
 			{/each}
 			{#each { length: editor.uploading } as _, index (index)}
 				<li
-					class="flex size-16 flex-col items-center justify-center gap-1 rounded-md bg-neutral-200 text-[10px] text-neutral-500"
+					class="flex aspect-square flex-col items-center justify-center gap-1 rounded-md bg-neutral-200 text-[10px] text-neutral-500"
 				>
 					<LoaderCircle class="size-4 animate-spin" />
 					Envoi…
