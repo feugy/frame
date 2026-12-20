@@ -185,6 +185,15 @@
 					help="Couleur de la case : elle se voit là où la photo ne couvre pas la case, et sous le texte. Sans couleur, la couleur de bordure se voit."
 				>
 					{#snippet actions()}
+						<input
+							type="color"
+							aria-label="Couleur de fond de la case"
+							title="Couleur de fond de la case"
+							class="size-6 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
+							value={slot.fill ?? doc.layout.borderColor}
+							oninput={(event) => editor.setFill(index, event.currentTarget.value)}
+							onchange={() => editor.commit()}
+						/>
 						{#if slot.fill}
 							<button
 								type="button"
@@ -201,17 +210,6 @@
 						{/if}
 					{/snippet}
 				</GroupTitle>
-				<div class="flex items-center gap-2 text-sm text-neutral-700">
-					<input
-						type="color"
-						aria-label="Couleur de fond de la case"
-						class="size-8 cursor-pointer rounded border border-neutral-300 bg-white p-0.5"
-						value={slot.fill ?? doc.layout.borderColor}
-						oninput={(event) => editor.setFill(index, event.currentTarget.value)}
-						onchange={() => editor.commit()}
-					/>
-					<span class="flex-1">{slot.fill ? slot.fill.toUpperCase() : 'Aucune couleur'}</span>
-				</div>
 			</div>
 		{/if}
 	{/if}

@@ -3,7 +3,6 @@
 		Bold,
 		Italic,
 		Minus,
-		Pencil,
 		Pilcrow,
 		Plus,
 		TextAlignCenter,
@@ -113,7 +112,7 @@
 	<GroupTitle
 		icon={Type}
 		title="Texte"
-		help="Le texte s'écrit directement sur la case : « Ajouter un texte », ou double-clic sur la case. Entrée pour aller à la ligne, Échap pour terminer. Les tailles sont en pixels pour une image de 1080 px de large."
+		help="Le texte s'écrit directement sur la case : + pour l'ajouter, double-clic sur la case pour le modifier. Entrée pour aller à la ligne, Échap pour terminer. Les tailles sont en pixels pour une image de 1080 px de large."
 	>
 		{#snippet actions()}
 			{#if text}
@@ -126,22 +125,19 @@
 				>
 					<Trash2 class="size-4" />
 				</button>
+			{:else}
+				<button
+					type="button"
+					class="flex size-6 items-center justify-center rounded-full text-neutral-500 hover:bg-sky-50 hover:text-sky-700"
+					aria-label="Ajouter un texte"
+					title="Ajouter un texte"
+					onclick={() => editor.startTextEdit(index)}
+				>
+					<Plus class="size-4" />
+				</button>
 			{/if}
 		{/snippet}
 	</GroupTitle>
-
-	<button
-		type="button"
-		class={['btn self-start text-xs', editing && 'btn-on']}
-		disabled={editing}
-		onclick={() => editor.startTextEdit(index)}
-	>
-		{#if text}
-			<Pencil class="size-4" /> {editing ? 'Texte en cours de saisie' : 'Modifier le texte'}
-		{:else}
-			<Plus class="size-4" /> Ajouter un texte
-		{/if}
-	</button>
 
 	{#if text}
 		<div class="flex items-center gap-2">
