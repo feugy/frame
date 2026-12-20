@@ -237,9 +237,10 @@
 	>
 		<!-- Left: the images, then the templates. -->
 		<aside
-			class="order-2 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:order-1 lg:h-[calc(100dvh-5rem)] lg:w-72 lg:[&>*]:max-h-[calc(50%-0.5rem)]"
+			class="order-2 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:order-1 lg:h-[calc(100dvh-5rem)] lg:w-72 lg:[&>*]:flex-1 lg:[&>*]:basis-0 lg:[&>*]:max-h-max"
 		>
-			<!-- Each panel takes half of the column height at most, and its list scrolls. -->
+			<!-- The panels start from equal parts of the column, and stop at the height of their content:
+			     a small panel leaves its space to the other one; two full panels share the height. -->
 			<Library {editor} {drag} onadd={() => pick(null)} />
 			<TemplateLibrary {editor} />
 		</aside>

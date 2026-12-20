@@ -4,7 +4,7 @@ Frame is a web app to make image compositions (grids) for Instagram.
 
 - Project list: the first card creates a project; the "⋯" menu of a project renames it (in place) or deletes it.
 - Format 1:1 (1080 × 1080) or 4:5 (1080 × 1350).
-- One editor, without modes. The left column shows the images, then the saved layouts ("Mises en page"); each panel takes half of the column at most, its list scrolls, and the icon at the right of its title adds images or saves the current layout.
+- One editor, without modes. The left column shows the images, then the saved layouts ("Mises en page"); each panel takes the height of its content, a full panel takes the space that the other one leaves, two full panels share the height equally and their lists scroll, and the icon at the right of its title adds images or saves the current layout.
   - No selected area: the right panel and the gestures (drag, wheel, pinch, two fingers) change the grid. The grid cells show.
   - A selected area (click): the right panel changes the area (image, text, paragraph, background), and the gestures change its image. A second click on the area, a click in the margin or Escape clears the selection.
 - Grid of 1 to 6 columns and 1 to 6 rows. One image for each area. The selected area shows arrows on its 4 sides: they grow or shrink it by one cell in that direction. An area that it cuts keeps the rest of its cells; the freed cells become new empty areas. Each image stays with its area.
