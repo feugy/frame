@@ -6,7 +6,7 @@ Frame is a web app to make square 3 × 3 image compositions for Instagram.
 - The large image can go in each of the 4 corners.
 - Gap, outer margin, image border, corner radius, background color and border color.
 - Drag an image to an other cell to swap the images.
-- Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by 90°, mirror, fill or fit.
+- Crop each image: pan (drag), zoom (wheel, pinch or slider), rotate by any angle (slider, field, two fingers, Option + arrows), mirror, fill or fit.
 - Undo and redo.
 - Save a project and open it again later.
 - Export as JPEG, PNG or WebP, 1080, 1440 or 2160 px.

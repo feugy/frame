@@ -75,7 +75,12 @@
 			ArrowUp: [0, -step],
 			ArrowDown: [0, step]
 		}
-		if (moves[event.key]) {
+		if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+			// Option + arrow: rotate by 1°, or by 0.1° with Shift.
+			event.preventDefault()
+			const angle = event.shiftKey ? 0.1 : 1
+			editor.rotateBy(index, event.key === 'ArrowLeft' ? -angle : angle)
+		} else if (moves[event.key]) {
 			event.preventDefault()
 			editor.setCrop(index, { x: crop.x + moves[event.key][0], y: crop.y + moves[event.key][1] })
 			editor.commit()

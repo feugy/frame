@@ -49,8 +49,12 @@
 	let gesture: {
 		slot: number
 		start: { x: number; y: number; zoom: number }
-		pinch?: { distance: number; zoom: number }
+		pinch?: { distance: number; zoom: number; angle: number; rotation: number }
 	} | null = null
+
+	/** Angle of the line from a to b, in degrees (clockwise, screen axes). */
+	const angleOf = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+		(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
 
 	function frameWidth(index: number) {
 		return (innerRect(rects[index], doc.style, 100).w / 100) * width
@@ -68,7 +72,12 @@
 			gesture = {
 				slot: index,
 				start: { x: 0, y: 0, zoom: slot.crop.zoom },
-				pinch: { distance: Math.hypot(a.x - b.x, a.y - b.y), zoom: slot.crop.zoom }
+				pinch: {
+					distance: Math.hypot(a.x - b.x, a.y - b.y),
+					zoom: slot.crop.zoom,
+					angle: angleOf(a, b),
+					rotation: slot.crop.rotation
+				}
 			}
 		} else {
 			gesture = { slot: index, start: { x: event.clientX, y: event.clientY, zoom: slot.crop.zoom } }
@@ -84,6 +93,8 @@
 		if (gesture.pinch && pointers.size >= 2) {
 			const [a, b] = [...pointers.values()]
 			const distance = Math.hypot(a.x - b.x, a.y - b.y)
+			// Two fingers: turn and zoom at the same time.
+			editor.setRotation(index, gesture.pinch.rotation + angleOf(a, b) - gesture.pinch.angle)
 			editor.setCrop(index, { zoom: (gesture.pinch.zoom * distance) / gesture.pinch.distance })
 			return
 		}

@@ -1,12 +1,11 @@
 import { SvelteMap } from 'svelte/reactivity'
-import { clampCrop } from '../layout'
+import { clampCrop, mirrorCrop, rotateCrop } from '../layout'
 import {
 	type BigPosition,
 	type Crop,
 	defaultCrop,
 	MAX_IMAGES,
 	type Project,
-	type Rotation,
 	type Style
 } from '../project'
 import { canvasToBlob, renderToCanvas } from '../render'
@@ -178,18 +177,27 @@ export class Editor {
 		if (crop) this.setCrop(index, { zoom: crop.zoom * factor })
 	}
 
-	rotate(index: number, direction: 1 | -1) {
+	/** Live update of the angle, in degrees. Call commit() at the end of the gesture. */
+	setRotation(index: number, degrees: number) {
+		const slot = this.doc.slots[index]
+		const asset = this.asset(slot?.imageId ?? null)
+		if (!slot || !asset || !Number.isFinite(degrees)) return
+		slot.crop = rotateCrop(asset, slot.crop, degrees)
+	}
+
+	/** Turns the image by `degrees` (clockwise when positive). */
+	rotateBy(index: number, degrees: number) {
 		const crop = this.doc.slots[index]?.crop
 		if (!crop) return
-		const rotation = (((crop.rotation + direction * 90) % 360) + 360) % 360
-		this.setCrop(index, { rotation: rotation as Rotation, x: 0, y: 0 })
+		this.setRotation(index, crop.rotation + degrees)
 		this.commit()
 	}
 
 	flip(index: number) {
-		const crop = this.doc.slots[index]?.crop
-		if (!crop) return
-		this.setCrop(index, { flip: !crop.flip, x: -crop.x })
+		const slot = this.doc.slots[index]
+		const asset = this.asset(slot?.imageId ?? null)
+		if (!slot || !asset) return
+		slot.crop = mirrorCrop(asset, slot.crop)
 		this.commit()
 	}
 

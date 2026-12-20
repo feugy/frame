@@ -8,7 +8,11 @@ export const BASE_SIZE = 1080
 export const BIG_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const
 export type BigPosition = (typeof BIG_POSITIONS)[number]
 
-export type Rotation = 0 | 90 | 180 | 270
+/** Returns the angle in degrees in [-180, 180), rounded to 0.01°. */
+export function normalizeAngle(degrees: number) {
+	const angle = ((((degrees + 180) % 360) + 360) % 360) - 180
+	return Math.round(angle * 100) / 100 || 0
+}
 
 export interface Crop {
 	/** Scale relative to the "cover" scale. 1 = the image just fills the frame. */
@@ -17,7 +21,9 @@ export interface Crop {
 	x: number
 	/** Offset of the image center from the frame center, in frame heights. */
 	y: number
-	rotation: Rotation
+	/** Clockwise rotation of the image around its center, in degrees, in [-180, 180). */
+	rotation: number
+	/** Mirror of the image along its own horizontal axis. */
 	flip: boolean
 }
 
@@ -129,14 +135,11 @@ function color(value: unknown, fallback: string) {
 
 function sanitizeCrop(value: unknown): Crop {
 	const raw = (value ?? {}) as Record<string, unknown>
-	const rotation = [0, 90, 180, 270].includes(raw.rotation as number)
-		? (raw.rotation as Rotation)
-		: 0
 	return {
 		zoom: num(raw.zoom, 1, 0.01, ZOOM_MAX),
 		x: num(raw.x, 0, -10, 10),
 		y: num(raw.y, 0, -10, 10),
-		rotation,
+		rotation: normalizeAngle(num(raw.rotation, 0, -1e6, 1e6)),
 		flip: raw.flip === true
 	}
 }

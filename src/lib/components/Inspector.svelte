@@ -38,6 +38,17 @@
 		{ key: 'borderColor', label: 'Bordure' }
 	]
 
+	/** Text of the angle field while the user types in it. */
+	let angleDraft = $state<string | null>(null)
+
+	const formatAngle = (degrees: number) => String(Math.round(degrees * 10) / 10).replace('.', ',')
+
+	/** Accepts "12,5", "12.5", "-3" and "12,5°". */
+	function parseAngle(text: string) {
+		const value = Number(text.replace(',', '.').replace('°', '').trim())
+		return text.trim() && Number.isFinite(value) ? value : null
+	}
+
 	let exportSize = $state(1080)
 	let exportFormat = $state<ExportFormat>('jpeg')
 	let exporting = $state(false)
@@ -99,7 +110,7 @@
 		<div class="flex flex-col gap-3">
 			<!-- One grid for all rows: the sliders stay aligned and can shrink. -->
 			<div
-				class="grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_3rem] items-center gap-x-3 gap-y-3 text-sm"
+				class="grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_3.5rem] items-center gap-x-3 gap-y-3 text-sm"
 			>
 				{#each sliders as { key, label } (key)}
 					{@const limits = STYLE_LIMITS[key]}
@@ -148,28 +159,83 @@
 		{:else}
 			{@const index = selected}
 			<div class="flex flex-col gap-3">
-				<label
-					class="grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_3rem] items-center gap-x-3 gap-y-3 text-sm"
+				<div
+					class="grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_3.5rem] items-center gap-x-3 gap-y-3 text-sm"
 				>
-					<span class="text-neutral-700">Zoom</span>
-					<input
-						type="range"
-						min={Math.log(zoomMin)}
-						max={Math.log(ZOOM_MAX)}
-						step="0.01"
-						value={Math.log(slot.crop.zoom)}
-						class="w-full min-w-0 accent-sky-500"
-						oninput={(event) =>
-							editor.setCrop(index, { zoom: Math.exp(Number(event.currentTarget.value)) })}
-						onchange={() => editor.commit()}
-					/>
-					<span class="text-right text-xs text-neutral-500 tabular-nums">
-						{Math.round(slot.crop.zoom * 100)}%
-					</span>
-				</label>
+					<label class="contents">
+						<span class="text-neutral-700">Zoom</span>
+						<input
+							type="range"
+							min={Math.log(zoomMin)}
+							max={Math.log(ZOOM_MAX)}
+							step="0.01"
+							value={Math.log(slot.crop.zoom)}
+							class="w-full min-w-0 accent-sky-500"
+							oninput={(event) =>
+								editor.setCrop(index, { zoom: Math.exp(Number(event.currentTarget.value)) })}
+							onchange={() => editor.commit()}
+						/>
+						<span class="text-right text-xs text-neutral-500 tabular-nums">
+							{Math.round(slot.crop.zoom * 100)}%
+						</span>
+					</label>
+					<label class="contents">
+						<span class="text-neutral-700">Rotation</span>
+						<input
+							type="range"
+							min="-180"
+							max="180"
+							step="0.1"
+							value={slot.crop.rotation}
+							title="Double-clic pour revenir à 0°"
+							class="w-full min-w-0 accent-sky-500"
+							oninput={(event) => editor.setRotation(index, Number(event.currentTarget.value))}
+							onchange={() => editor.commit()}
+							ondblclick={() => {
+								editor.setRotation(index, 0)
+								editor.commit()
+							}}
+						/>
+					</label>
+					<div class="flex items-center gap-0.5">
+						<input
+							type="text"
+							inputmode="decimal"
+							autocomplete="off"
+							aria-label="Angle de rotation, en degrés"
+							title="Angle en degrés. ↑ / ↓ : 1° (Maj : 0,1°)"
+							value={angleDraft ?? formatAngle(slot.crop.rotation)}
+							class="w-full min-w-0 rounded border-neutral-300 px-1 py-0.5 text-right text-xs tabular-nums"
+							oninput={(event) => {
+								angleDraft = event.currentTarget.value
+								const value = parseAngle(angleDraft)
+								if (value !== null) editor.setRotation(index, value)
+							}}
+							onchange={() => {
+								angleDraft = null
+								editor.commit()
+							}}
+							onblur={() => (angleDraft = null)}
+							onkeydown={(event) => {
+								if (event.key === 'Enter') event.currentTarget.blur()
+								if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+									event.preventDefault()
+									angleDraft = null
+									const step = event.shiftKey ? 0.1 : 1
+									editor.rotateBy(index, event.key === 'ArrowUp' ? step : -step)
+								}
+							}}
+						/>
+						<span class="text-xs text-neutral-500" aria-hidden="true">°</span>
+					</div>
+				</div>
 				<div class="grid grid-cols-3 gap-2 text-xs">
-					<button type="button" class="btn" onclick={() => editor.rotate(index, -1)}>⟲ 90°</button>
-					<button type="button" class="btn" onclick={() => editor.rotate(index, 1)}>⟳ 90°</button>
+					<button type="button" class="btn" onclick={() => editor.rotateBy(index, -90)}>
+						⟲ 90°
+					</button>
+					<button type="button" class="btn" onclick={() => editor.rotateBy(index, 90)}>
+						⟳ 90°
+					</button>
 					<button
 						type="button"
 						class={['btn', slot.crop.flip && 'btn-on']}
@@ -196,8 +262,8 @@
 					<button type="button" class="btn" onclick={() => editor.clearSlot(index)}>Retirer</button>
 				</div>
 				<p class="text-xs text-neutral-500">
-					Glissez l'image pour la recadrer. Molette ou pincement pour zoomer. Double-clic pour
-					réinitialiser.
+					Glissez l'image pour la recadrer. Molette ou pincement pour zoomer. Rotation à deux
+					doigts, ou ⌥ + ← / → (Maj : 0,1°). Double-clic pour réinitialiser le cadrage.
 				</p>
 			</div>
 		{/if}

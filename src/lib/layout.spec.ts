@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { clampCrop, innerRect, minZoom, placement, slotRects } from './layout'
-import { createProject, defaultCrop, defaultStyle, sanitizeProject } from './project'
+import {
+	clampCrop,
+	innerRect,
+	minZoom,
+	mirrorCrop,
+	placement,
+	rotateCrop,
+	slotRects
+} from './layout'
+import {
+	type Crop,
+	createProject,
+	defaultCrop,
+	defaultStyle,
+	normalizeAngle,
+	sanitizeProject
+} from './project'
 
 const style = { ...defaultStyle(), padding: 30, gap: 15, borderWidth: 10 }
 
@@ -134,6 +149,103 @@ describe('sanitizeProject', () => {
 			null,
 			null
 		])
-		expect(project.slots[0].crop).toEqual(defaultCrop())
+		expect(project.slots[0].crop).toEqual({ ...defaultCrop(), rotation: 45 })
+	})
+})
+
+describe('free rotation', () => {
+	const frame = { x: 0, y: 0, w: 1, h: 1 }
+	const images = [
+		{ width: 3000, height: 2000 },
+		{ width: 2000, height: 3000 },
+		{ width: 1000, height: 1000 }
+	]
+
+	/** Position of a frame point in the image, in source pixels, relative to the image center. */
+	function toImage(image: { width: number; height: number }, crop: Crop, px: number, py: number) {
+		const place = placement(image, crop, frame)
+		const dx = px - place.cx
+		const dy = py - place.cy
+		const angle = (crop.rotation * Math.PI) / 180
+		const u = (dx * Math.cos(angle) + dy * Math.sin(angle)) / place.scale
+		const v = (-dx * Math.sin(angle) + dy * Math.cos(angle)) / place.scale
+		return { u: crop.flip ? -u : u, v }
+	}
+
+	it('normalizes angles to [-180, 180)', () => {
+		expect(normalizeAngle(270)).toBe(-90)
+		expect(normalizeAngle(180)).toBe(-180)
+		expect(normalizeAngle(-190)).toBe(170)
+		expect(normalizeAngle(360.04)).toBeCloseTo(0.04)
+		expect(normalizeAngle(-0.001)).toBe(0)
+	})
+
+	it('never shows an empty corner when the image covers the frame', () => {
+		let seed = 1
+		const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+		for (let run = 0; run < 2000; run++) {
+			const image = images[run % images.length]
+			const crop = clampCrop(image, {
+				zoom: 1 + random() * 3,
+				x: (random() - 0.5) * 4,
+				y: (random() - 0.5) * 4,
+				rotation: normalizeAngle(random() * 360),
+				flip: random() > 0.5
+			})
+			for (const [px, py] of [
+				[0, 0],
+				[1, 0],
+				[0, 1],
+				[1, 1]
+			]) {
+				const { u, v } = toImage(image, crop, px, py)
+				expect(Math.abs(u)).toBeLessThanOrEqual(image.width / 2 + 1e-6)
+				expect(Math.abs(v)).toBeLessThanOrEqual(image.height / 2 + 1e-6)
+			}
+		}
+	})
+
+	it('zooms a square image by sqrt(2) at 45 degrees, without free pan', () => {
+		const image = images[2]
+		const crop = clampCrop(image, { ...defaultCrop(), rotation: 45, x: 0.3, y: -0.2 })
+		expect(placement(image, crop, frame).scale * image.width).toBeCloseTo(Math.SQRT2)
+		expect(crop.x).toBeCloseTo(0)
+		expect(crop.y).toBeCloseTo(0)
+	})
+
+	it('keeps the same image point at the frame center when it rotates', () => {
+		const image = images[0]
+		const start = clampCrop(image, { ...defaultCrop(), zoom: 3, x: 0.4, y: -0.3, rotation: 10 })
+		const before = toImage(image, start, 0.5, 0.5)
+		const turned = rotateCrop(image, start, 37)
+		expect(turned.rotation).toBe(37)
+		const after = toImage(image, turned, 0.5, 0.5)
+		expect(after.u).toBeCloseTo(before.u)
+		expect(after.v).toBeCloseTo(before.v)
+	})
+
+	it('mirrors the visible area and restores it with a second mirror', () => {
+		const image = images[0]
+		const start = clampCrop(image, { ...defaultCrop(), zoom: 2, x: 0.2, y: 0.1, rotation: 25 })
+		const mirrored = mirrorCrop(image, start)
+		expect(mirrored.flip).toBe(true)
+		const before = toImage(image, start, 0.5, 0.5)
+		const after = toImage(image, mirrored, 0.5, 0.5)
+		// The same image point stays at the center: the visible area is mirrored, not moved.
+		expect(after.u).toBeCloseTo(before.u)
+		expect(after.v).toBeCloseTo(before.v)
+		const back = mirrorCrop(image, mirrored)
+		expect(back.x).toBeCloseTo(start.x)
+		expect(back.y).toBeCloseTo(start.y)
+		expect(back.flip).toBe(false)
+	})
+
+	it('keeps 90 degree rotations equal to the previous behavior', () => {
+		const image = images[0]
+		const crop = clampCrop(image, { ...defaultCrop(), rotation: 90, y: 1 })
+		const place = placement(image, crop, frame)
+		expect(place.width).toBeCloseTo(1)
+		expect(place.height).toBeCloseTo(1.5)
+		expect(crop.y).toBeCloseTo(0.25)
 	})
 })
