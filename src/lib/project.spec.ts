@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
 	createProject,
+	defaultCrop,
+	imageKey,
 	defaultLayout,
 	isId,
 	sameLayout,
@@ -33,6 +35,19 @@ describe('sameLayout', () => {
 describe('project', () => {
 	it('has no link to a template', () => {
 		expect(createProject(ID)).not.toHaveProperty('templateId')
+	})
+
+	it('keeps the same image in several slots, each with its own crop', () => {
+		const imageId = '0c6a3a1e-6b0d-4c55-9a43-6f1c2d3e4f50'
+		const project = createProject(ID)
+		project.images = [
+			{ id: imageId, key: imageKey(ID, imageId), name: 'a.jpg', width: 800, height: 600 }
+		]
+		project.slots[0] = { imageId, crop: { ...defaultCrop(), zoom: 2 } }
+		project.slots[1] = { imageId, crop: defaultCrop() }
+		const saved = sanitizeProject(structuredClone(project), ID)
+		expect(saved.slots[0]).toEqual({ imageId, crop: { ...defaultCrop(), zoom: 2 } })
+		expect(saved.slots[1]).toEqual({ imageId, crop: defaultCrop() })
 	})
 
 	it('ignores the template link of an old project file', () => {

@@ -52,19 +52,11 @@
 		<!-- Same cards as the template library: preview, then name. -->
 		<ul class="grid grid-cols-2 gap-2">
 			{#each editor.doc.images as image, index (image.id)}
-				{@const slot = editor.slotOf(image.id)}
 				<li class="relative">
 					<button
 						type="button"
-						title={slot >= 0
-							? `${image.name} - case ${slot + 1}. Glisser vers une case pour la déplacer.`
-							: `${image.name} - non placée. Glisser vers une case.`}
-						class={[
-							'block w-full touch-none rounded-md border-2 bg-white p-1',
-							slot >= 0
-								? 'border-sky-500'
-								: 'border-neutral-200 opacity-70 hover:border-neutral-400 hover:opacity-100'
-						]}
+						title="{image.name}. Glisser vers une case pour la placer."
+						class="block w-full touch-none rounded-md border-2 border-neutral-200 bg-white p-1 hover:border-neutral-400"
 						onpointerdown={(event) =>
 							drag.start(event, { kind: 'image', id: image.id }, editor.sources.get(image.id))}
 					>
@@ -77,13 +69,6 @@
 									class="pointer-events-none h-full w-full object-cover"
 									draggable="false"
 								/>
-							{/if}
-							{#if slot >= 0}
-								<span
-									class="absolute bottom-0.5 left-0.5 rounded bg-sky-500 px-1 text-[10px] font-semibold text-white"
-								>
-									{slot + 1}
-								</span>
 							{/if}
 						</span>
 					</button>

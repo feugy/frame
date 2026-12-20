@@ -392,14 +392,10 @@ export function sanitizeProject(value: unknown, id: string): Project {
 		seen.add(image.id)
 		images.push({ id: image.id, key: image.key, name: str(image.name, '', 200), width, height })
 	}
-	const placed = new Set<string>()
+	// The same image can be in several slots, each with its own crop.
 	const slots: Slot[] = layout.areas.map((_, index) => {
 		const slot = (rawSlots[index] ?? {}) as Record<string, unknown>
-		const imageId =
-			isId(slot.imageId) && seen.has(slot.imageId) && !placed.has(slot.imageId)
-				? slot.imageId
-				: null
-		if (imageId) placed.add(imageId)
+		const imageId = isId(slot.imageId) && seen.has(slot.imageId) ? slot.imageId : null
 		return { imageId, crop: imageId ? sanitizeCrop(slot.crop) : defaultCrop() }
 	})
 	return {

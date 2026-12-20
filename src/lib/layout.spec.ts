@@ -173,7 +173,7 @@ describe('sanitizeProject', () => {
 		expect(sanitizeProject(JSON.parse(JSON.stringify(project)), id)).toEqual(project)
 	})
 
-	it('rejects foreign keys, unknown images, duplicates, bad values and broken areas', () => {
+	it('rejects foreign keys, unknown images, bad values and broken areas', () => {
 		const project = sanitizeProject(
 			{
 				version: 2,
@@ -209,7 +209,12 @@ describe('sanitizeProject', () => {
 		expect(project.layout.areas[0]).toEqual({ col: 0, row: 0, cols: 2, rows: 2 })
 		expect(project.images).toHaveLength(1)
 		expect(project.slots).toHaveLength(9)
-		expect(project.slots.slice(0, 3).map((slot) => slot.imageId)).toEqual([image(2).id, null, null])
+		// The same image can be in two slots. The unknown image goes away.
+		expect(project.slots.slice(0, 3).map((slot) => slot.imageId)).toEqual([
+			image(2).id,
+			image(2).id,
+			null
+		])
 		expect(project.slots[0].crop).toEqual({ ...defaultCrop(), rotation: 45 })
 	})
 

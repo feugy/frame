@@ -113,10 +113,6 @@ export class Editor {
 		return id ? this.doc.images.find((image) => image.id === id) : undefined
 	}
 
-	slotOf(imageId: string) {
-		return this.doc.slots.findIndex((slot) => slot.imageId === imageId)
-	}
-
 	// History ---------------------------------------------------------------
 
 	/** Records the current state as one undo step. Call it at the end of a user action. */
@@ -189,10 +185,9 @@ export class Editor {
 		this.commit()
 	}
 
+	/** Places an image in a slot, with a new crop. The same image can be in several slots. */
 	place(index: number, imageId: string) {
-		const from = this.slotOf(imageId)
-		if (from === index) return
-		if (from >= 0) return this.swap(from, index)
+		if (this.doc.slots[index]?.imageId === imageId) return
 		this.doc.slots[index] = { imageId, crop: defaultCrop() }
 		this.reclamp()
 		this.selected = index
