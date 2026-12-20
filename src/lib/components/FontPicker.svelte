@@ -22,8 +22,6 @@
 
 	/** Length of the text sample in the options. */
 	const SAMPLE_LENGTH = 25
-	/** Minimum width of the list, in pixels. */
-	const LIST_WIDTH = 260
 	/** Height of an option with a text sample, in pixels. */
 	const OPTION_HEIGHT = 46
 	/** Maximum height of the list: 4 fonts, with the padding (8 px) and the border (2 px). */
@@ -49,7 +47,7 @@
 	let button = $state<HTMLButtonElement>()
 	let list = $state<HTMLUListElement>()
 	/** Place of the list in the window. */
-	let at = $state({ left: 0, width: LIST_WIDTH, maxHeight: LIST_HEIGHT } as {
+	let at = $state({ left: 0, width: 0, maxHeight: LIST_HEIGHT } as {
 		left: number
 		width: number
 		maxHeight: number
@@ -60,8 +58,9 @@
 	function show() {
 		if (!button) return
 		const rect = button.getBoundingClientRect()
-		const width = Math.max(rect.width, LIST_WIDTH)
-		const left = Math.max(MARGIN, Math.min(rect.left, window.innerWidth - width - MARGIN))
+		// The width of the button: the scrollbar of the list is inside it.
+		const width = rect.width
+		const left = rect.left
 		const below = window.innerHeight - rect.bottom - 2 * MARGIN
 		const above = rect.top - 2 * MARGIN
 		// Above the button when there is not enough space under it, and more space above.
