@@ -27,7 +27,7 @@
 	const editor = new Editor(structuredClone(data.project), data.templates, data.storageMode)
 
 	function handleDrop(source: DragSource, target: DropTarget) {
-		if (!target) return
+		if (!target || editor.mode !== 'image') return
 		if (target.kind === 'library') {
 			if (source.kind === 'slot') editor.clearSlot(source.index)
 			return
@@ -37,7 +37,7 @@
 	}
 
 	function handleClick(source: DragSource) {
-		if (source.kind !== 'image') return
+		if (source.kind !== 'image' || editor.mode !== 'image') return
 		const empty = editor.doc.slots.findIndex((slot) => !slot.imageId)
 		const index = editor.selected ?? (empty >= 0 ? empty : null)
 		if (index !== null) editor.place(index, source.id)
@@ -83,11 +83,12 @@
 			return
 		}
 		if (event.key === 'Escape') {
-			if (editor.layoutMode) editor.layoutMode = false
+			if (editor.mode === 'layout') editor.selectedArea = null
 			else editor.selected = null
 			return
 		}
-		if (editor.layoutMode) return
+		// The image shortcuts work in image mode only.
+		if (editor.mode !== 'image') return
 		const index = editor.selected
 		if (index === null || !editor.doc.slots[index].imageId) return
 		const step = event.shiftKey ? 0.05 : 0.01
@@ -143,6 +144,10 @@
 	ondrop={(event) => {
 		if (!hasFiles(event)) return
 		event.preventDefault()
+		if (editor.mode !== 'image') {
+			editor.notify('error', 'Passez en mode Image pour ajouter des photos.')
+			return
+		}
 		editor.addFiles(event.dataTransfer?.files ?? [])
 	}}
 />

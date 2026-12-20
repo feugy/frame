@@ -23,6 +23,7 @@
 	let spaceDown = $state(false)
 
 	const doc = $derived(editor.doc)
+	const layoutMode = $derived(editor.mode === 'layout')
 	const layout = $derived(doc.layout)
 	const size = $derived(canvasSize(layout))
 	const rects = $derived(areaRects(layout))
@@ -88,12 +89,12 @@
 		return { x: (dx * cos + dy * sin) / layout.zoom, y: (-dx * sin + dy * cos) / layout.zoom }
 	}
 
-	const globalGesture = (event: PointerEvent) => event.altKey || spaceDown
+	/** Layout mode only: Option or Space + drag moves the whole grid. */
+	const globalGesture = (event: PointerEvent) => layoutMode && (event.altKey || spaceDown)
 
 	function onpointerdown(event: PointerEvent, index: number) {
-		if (event.button !== 0 || drag.active || globalGesture(event)) return
+		if (event.button !== 0 || drag.active) return
 		editor.selected = index
-		editor.panel = 'image'
 		const slot = doc.slots[index]
 		if (!slot.imageId) return
 		event.stopPropagation()
@@ -162,7 +163,7 @@
 	} | null>(null)
 
 	function onwrapperdown(event: PointerEvent) {
-		if (event.button !== 0 || !globalGesture(event) || editor.layoutMode) return
+		if (event.button !== 0 || !globalGesture(event)) return
 		event.preventDefault()
 		;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 		gridPan = {
@@ -202,11 +203,12 @@
 		const handler = (event: WheelEvent) => {
 			const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
 			const factor = Math.exp(-delta * 0.0015)
-			if (event.altKey) {
+			if (layoutMode) {
+				// Layout mode: Option + wheel zooms the grid.
+				if (!event.altKey) return
 				event.preventDefault()
 				editor.setTransform({ zoom: layout.zoom * factor })
 			} else {
-				if (editor.layoutMode) return
 				const target = (event.target as HTMLElement).closest<HTMLElement>('[data-slot]')
 				const index = target ? Number(target.dataset.slot) : -1
 				if (index < 0 || !doc.slots[index]?.imageId) return
@@ -244,7 +246,8 @@
 	}
 
 	function oncelldown(event: PointerEvent, col: number, row: number) {
-		if (event.button !== 0) return
+		// Option or Space: the wrapper moves the whole grid.
+		if (event.button !== 0 || globalGesture(event)) return
 		event.stopPropagation()
 		;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 		selection = { start: { col, row }, end: { col, row } }
@@ -263,9 +266,9 @@
 		const { start, end } = selection
 		selection = null
 		if (start.col === end.col && start.row === end.row) {
+			// A click selects the area: the side panel shows its size.
 			const index = areaAt(layout.areas, start.col, start.row)
-			const area = layout.areas[index]
-			if (area && (area.cols > 1 || area.rows > 1)) editor.split(index)
+			editor.selectedArea = editor.selectedArea === index ? null : index
 			return
 		}
 		const count = layout.areas.filter(
@@ -275,7 +278,11 @@
 				area.col + area.cols <= merged.col + merged.cols &&
 				area.row + area.rows <= merged.row + merged.rows
 		).length
-		if (count > 1) editor.merge(merged)
+		if (count > 1) {
+			editor.selectedArea = null
+			editor.merge(merged)
+			editor.selectedArea = areaAt(editor.doc.layout.areas, merged.col, merged.row)
+		}
 	}
 
 	// File drop --------------------------------------------------------------
@@ -299,7 +306,7 @@
 
 <svelte:window
 	onkeydown={(event) => {
-		if (event.key === ' ' && !isTyping(event)) {
+		if (event.key === ' ' && layoutMode && !isTyping(event)) {
 			event.preventDefault()
 			spaceDown = true
 		}
@@ -328,17 +335,17 @@
 	<canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
 
 	<div class="pointer-events-none absolute inset-0" style:transform={gridTransform}>
-		{#if editor.layoutMode}
+		{#if layoutMode}
 			{#each cells as cell, index (index)}
 				{@const col = index % layout.columns}
 				{@const row = Math.floor(index / layout.columns)}
-				{@const area = layout.areas[areaAt(layout.areas, col, row)]}
 				<div
 					data-cell="{col},{row}"
-					title={area && (area.cols > 1 || area.rows > 1)
-						? 'Cliquer pour séparer'
-						: 'Glisser vers une autre case pour fusionner'}
-					class="pointer-events-auto absolute cursor-crosshair bg-sky-500/5 outline outline-sky-500/30"
+					title="Cliquer pour sélectionner. Glisser vers une autre case pour fusionner."
+					class={[
+						'pointer-events-auto absolute cursor-crosshair bg-sky-500/5 outline outline-sky-500/30',
+						(spaceDown || gridPan) && 'pointer-events-none'
+					]}
 					style:left={box(cell).left}
 					style:top={box(cell).top}
 					style:width={box(cell).width}
@@ -352,7 +359,12 @@
 			{/each}
 			{#each rects as rect, index (index)}
 				<div
-					class="absolute rounded-sm border-2 border-dashed border-sky-500"
+					class={[
+						'absolute rounded-sm',
+						editor.selectedArea === index
+							? 'border-3 border-sky-600 bg-sky-500/15'
+							: 'border-2 border-dashed border-sky-500'
+					]}
 					style:left={box(rect).left}
 					style:top={box(rect).top}
 					style:width={box(rect).width}

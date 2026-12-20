@@ -4,9 +4,11 @@
 		Combine,
 		Crosshair,
 		Expand,
+		Grid2x2,
 		Grid3x3,
 		Info,
 		LayoutTemplate,
+		MousePointerClick,
 		Minus,
 		Palette,
 		Plus,
@@ -16,6 +18,7 @@
 		Trash2
 	} from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
+	import { canResizeArea } from '#lib/grid.ts'
 	import {
 		FORMATS,
 		type Format,
@@ -31,6 +34,19 @@
 
 	const layout = $derived(editor.doc.layout)
 	const current = $derived(editor.template)
+	const selectedArea = $derived(editor.selectedArea)
+	const area = $derived(selectedArea === null ? undefined : layout.areas[selectedArea])
+
+	/** True, or the reason why the area cannot take this size. */
+	function canGrow(index: number, cols: number, rows: number): true | string {
+		const target = layout.areas[index]
+		if (!target) return 'Aucune case'
+		if (target.col + cols > layout.columns || target.row + rows > layout.rows)
+			return 'Bord de la grille'
+		return canResizeArea(layout.areas, index, cols, rows, layout.columns, layout.rows)
+			? true
+			: 'Une case fusionnée voisine bloque. Réduisez-la, ou glissez sur les cases pour les fusionner.'
+	}
 
 	const ROW =
 		'grid grid-cols-[minmax(0,7.5rem)_minmax(5rem,1fr)_3.5rem] items-center gap-x-3 gap-y-3 text-sm'
@@ -78,6 +94,39 @@
 		<Icon class="size-4" />
 		{text}
 	</h3>
+{/snippet}
+
+{#snippet span(
+	label: string,
+	value: number,
+	grow: true | string,
+	onchange: (value: number) => void
+)}
+	<div class="flex items-center justify-between gap-2 text-sm">
+		<span class="text-neutral-700">{label}</span>
+		<div class="flex items-center gap-1">
+			<button
+				type="button"
+				class="btn px-1.5 py-1"
+				aria-label="{label} : une case de moins"
+				disabled={value <= 1}
+				onclick={() => onchange(value - 1)}
+			>
+				<Minus class="size-3.5" />
+			</button>
+			<span class="w-14 text-center text-xs tabular-nums">{value} case{value > 1 ? 's' : ''}</span>
+			<button
+				type="button"
+				class="btn px-1.5 py-1"
+				aria-label="{label} : une case de plus"
+				title={grow === true ? undefined : grow}
+				disabled={grow !== true}
+				onclick={() => onchange(value + 1)}
+			>
+				<Plus class="size-3.5" />
+			</button>
+		</div>
+	</div>
 {/snippet}
 
 {#snippet stepper(label: string, value: number, onchange: (value: number) => void)}
@@ -194,28 +243,42 @@
 				editor.setGridSize(value, layout.rows)
 			)}
 			{@render stepper('Lignes', layout.rows, (value) => editor.setGridSize(layout.columns, value))}
-			<div class="grid grid-cols-2 gap-2 text-xs">
-				<button
-					type="button"
-					class={['btn', editor.layoutMode && 'btn-on']}
-					aria-pressed={editor.layoutMode}
-					onclick={() => (editor.layoutMode = !editor.layoutMode)}
-				>
-					<Combine class="size-4" /> Fusionner
-				</button>
-				<button type="button" class="btn" onclick={() => editor.splitAll()}>
-					<Grid3x3 class="size-4" /> Tout séparer
-				</button>
-			</div>
-			{#if editor.layoutMode}
-				<p class="flex gap-1.5 rounded-md bg-sky-50 p-2 text-xs text-sky-800">
-					<Info class="mt-px size-3.5 shrink-0" />
-					<span>
-						Glissez d'une case à une autre pour les fusionner. Cliquez sur une case fusionnée pour
-						la séparer. Échap pour terminer.
-					</span>
+			<div class="flex flex-col gap-2 rounded-lg bg-neutral-50 p-3">
+				{#if area && selectedArea !== null}
+					{@const index = selectedArea}
+					<p class="flex items-center gap-1.5 text-xs font-medium text-neutral-600">
+						<Combine class="size-3.5" /> Case sélectionnée
+					</p>
+					{@render span('Largeur', area.cols, canGrow(index, area.cols + 1, area.rows), (value) =>
+						editor.setSpan(index, value, area.rows)
+					)}
+					{@render span('Hauteur', area.rows, canGrow(index, area.cols, area.rows + 1), (value) =>
+						editor.setSpan(index, area.cols, value)
+					)}
+					<button
+						type="button"
+						class="btn text-xs"
+						disabled={area.cols === 1 && area.rows === 1}
+						onclick={() => editor.split(index)}
+					>
+						<Grid2x2 class="size-4" /> Séparer en cases simples
+					</button>
+				{:else}
+					<p class="flex gap-1.5 text-xs text-neutral-600">
+						<MousePointerClick class="mt-px size-3.5 shrink-0" />
+						<span>
+							Cliquez sur une case pour changer sa taille. Glissez d'une case à une autre pour les
+							fusionner.
+						</span>
+					</p>
+				{/if}
+				<p class="text-xs text-neutral-500">
+					Les images des cases couvertes retournent dans la liste.
 				</p>
-			{/if}
+			</div>
+			<button type="button" class="btn text-xs" onclick={() => editor.splitAll()}>
+				<Grid3x3 class="size-4" /> Tout séparer
+			</button>
 
 			<div class={ROW}>
 				<label class="contents">
