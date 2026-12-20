@@ -185,7 +185,8 @@
 		clickMoved = false
 		// Read it now: the pointer capture below gives the click to the slot, not to the text.
 		clickOnText = !!(event.target as HTMLElement).closest('[data-text-hit]')
-		const wasSelected = editor.selected === index
+		// A click in the slot while its text is in edition ends the edition only: the slot stays selected.
+		const wasSelected = editor.selected === index && editor.editingText !== index
 		editor.selected = index
 		const slot = doc.slots[index]
 		if (!slot.imageId) return
