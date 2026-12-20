@@ -4,12 +4,10 @@ Frame is a web app to make image compositions (grids) for Instagram.
 
 - Project list: the first card creates a project; the "⋯" menu of a project renames it (in place) or deletes it.
 - Format 1:1 (1080 × 1080) or 4:5 (1080 × 1350).
-- Two separate modes:
-  - "Image" mode (`#image`): add, place and crop the images; edit the texts and colors of the areas. The grid does not change. The left panel shows the image list.
-  - "Mise en page" mode (`#mise-en-page`): change the grid. The images are faded; the image of the selected area stands out. The left panel shows the template library.
-  - A new project (and a project without images) opens in "Mise en page" mode: the layout comes first.
-  - The URL anchor keeps the mode: it stays after a reload, and the browser back button goes to the previous mode.
-- Grid of 1 to 6 columns and 1 to 6 rows. One image for each area. In "Mise en page" mode, click an area: the arrows on its 4 sides grow or shrink it by one cell in that direction. An area that it cuts keeps the rest of its cells; the freed cells become new empty areas. Each image stays with its area.
+- One editor, without modes. The left panel shows the images, then the templates.
+  - No selected area: the right panel and the gestures (drag, wheel, pinch, two fingers) change the grid. The grid cells show.
+  - A selected area (click): the right panel changes the area (image, text, paragraph, background), and the gestures change its image. A second click on the area, a click in the margin or Escape clears the selection.
+- Grid of 1 to 6 columns and 1 to 6 rows. One image for each area. The selected area shows arrows on its 4 sides: they grow or shrink it by one cell in that direction. An area that it cuts keeps the rest of its cells; the freed cells become new empty areas. Each image stays with its area.
 - Inner margin (gap), outer margin, image border, corner radius, background color and border color. Each slider has an editable value with its unit (px, %, °).
 - Global rotation, zoom and position of the grid. The image edges cut the grid.
 - The same "Transformation" actions for an image and for the grid: −90°, +90°, horizontal and vertical mirror, "Couvrir" (fill), "Ajuster" (show all), "Centrer". For the grid, a mirror changes the places of the areas; each image stays with its area and is not mirrored.
@@ -23,17 +21,17 @@ Frame is a web app to make image compositions (grids) for Instagram.
 
 ## Editor shortcuts
 
-| Action                  | Shortcut                     |
-| ----------------------- | ---------------------------- |
-| Save                    | ⌘S                           |
-| Undo, redo              | ⌘Z, ⇧⌘Z                      |
-| Move the selected image | Arrows (Shift: larger steps) |
-| Zoom the selected image | + and -, or the wheel        |
-| Turn the selected image | Option + ← / → (Shift: 0.1°) |
-| Move the grid           | Drag (layout mode)           |
-| Zoom the grid           | Wheel or pinch (layout mode) |
-| Turn the grid           | Two fingers (layout mode)    |
-| Clear the selection     | Escape                       |
+| Action                  | Shortcut                      |
+| ----------------------- | ----------------------------- |
+| Save                    | ⌘S                            |
+| Undo, redo              | ⌘Z, ⇧⌘Z                       |
+| Move the selected image | Arrows (Shift: larger steps)  |
+| Zoom the selected image | + and -, or the wheel         |
+| Turn the selected image | Option + ← / → (Shift: 0.1°)  |
+| Move the grid           | Drag (no selected area)       |
+| Zoom the grid           | Wheel or pinch (no selection) |
+| Turn the grid           | Two fingers (no selection)    |
+| Clear the selection     | Escape                        |
 
 ## Stack
 

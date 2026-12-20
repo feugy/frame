@@ -30,8 +30,7 @@
 			})
 			if (!response.ok) throw new Error(`Création impossible (${response.status})`)
 			const project = (await response.json()) as { id: string }
-			// A new project starts with its layout.
-			await goto(`/p/${project.id}#mise-en-page`)
+			await goto(`/p/${project.id}`)
 		} catch (cause) {
 			errorMessage = (cause as Error).message
 		} finally {

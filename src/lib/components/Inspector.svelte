@@ -41,7 +41,12 @@
 </script>
 
 <div class="flex flex-col gap-6">
-	{#if editor.mode === 'layout'}
+	{#if selected === null || !slot}
+		<!-- No selection: the panel and the gestures change the grid. -->
+		<p class="-mb-2 flex items-center gap-2 text-xs text-neutral-500">
+			<MousePointerClick class="size-4 shrink-0" />
+			Cliquez sur une case pour régler sa photo, son texte et son fond.
+		</p>
 		<LayoutPanel {editor} />
 	{:else}
 		<section>
@@ -65,12 +70,7 @@
 					{/snippet}
 				</GroupTitle>
 			</div>
-			{#if selected === null || !slot}
-				<p class="flex items-center gap-2 text-sm text-neutral-500">
-					<MousePointerClick class="size-4 shrink-0" />
-					Sélectionnez une case de la grille.
-				</p>
-			{:else if !slot.imageId || !asset}
+			{#if !slot.imageId || !asset}
 				<div class="flex items-center gap-2">
 					<span class="min-w-0 flex-1 text-sm text-neutral-500">
 						Pas de photo. Glissez-en une de la liste, ou :

@@ -62,14 +62,11 @@ export interface MessageAction {
 export class Editor {
 	doc = $state() as Project
 	readonly storageMode: 'local' | 'blob'
-	selected = $state<number | null>(null)
 	/**
-	 * "image": the user places and crops the images. The grid does not change.
-	 * "layout": the user changes the grid. The images do not change.
+	 * Selected slot. With a selection, the panel and the gestures change this slot;
+	 * without selection, they change the grid.
 	 */
-	mode = $state<'image' | 'layout'>('image')
-	/** Selected area in layout mode. */
-	selectedArea = $state<number | null>(null)
+	selected = $state<number | null>(null)
 	templates = $state<Template[]>([])
 	/** Decoded images, by image id. */
 	readonly images = new SvelteMap<string, HTMLImageElement>()
@@ -150,8 +147,6 @@ export class Editor {
 		this.doc = { ...JSON.parse(json), updatedAt }
 		this.committed = json
 		if (this.selected !== null && !this.doc.slots[this.selected]) this.selected = null
-		if (this.selectedArea !== null && !this.doc.layout.areas[this.selectedArea])
-			this.selectedArea = null
 		this.updateHistoryFlags()
 	}
 
@@ -307,7 +302,6 @@ export class Editor {
 			return found >= 0 ? found : null
 		}
 		this.selected = follow(this.selected)
-		this.selectedArea = follow(this.selectedArea)
 		layout.areas = result.areas
 		this.doc.slots = result.slots
 		this.commit()
@@ -327,21 +321,19 @@ export class Editor {
 	/** Replaces the areas, and gives the images to the new areas by position. */
 	private setAreas(areas: Area[], columns = this.doc.layout.columns, rows = this.doc.layout.rows) {
 		const layout = this.doc.layout
-		// The selections follow the first cell of the selected areas.
+		// The selection follows the first cell of the selected area.
 		const follow = (index: number | null) => {
 			const first = index === null ? undefined : layout.areas[index]
 			const found = first ? areaAt(areas, first.col, first.row) : -1
 			return found >= 0 ? found : null
 		}
 		const selected = follow(this.selected)
-		const selectedArea = follow(this.selectedArea)
 		this.doc.slots = remapSlots(layout.areas, this.doc.slots, areas)
 		layout.columns = columns
 		layout.rows = rows
 		layout.areas = areas
 		this.reclamp()
 		this.selected = selected
-		this.selectedArea = selectedArea
 		this.commit()
 	}
 
@@ -352,11 +344,6 @@ export class Editor {
 			size(columns),
 			size(rows)
 		)
-	}
-
-	setMode(mode: 'image' | 'layout') {
-		this.mode = mode
-		if (mode === 'image') this.selectedArea = null
 	}
 
 	/** True when the area can grow (delta 1) or shrink (delta -1) by one cell on this side. */
@@ -374,12 +361,10 @@ export class Editor {
 		const result = resizeSide(layout.areas, index, side, delta, layout.columns, layout.rows)
 		if (!result) return
 		const slots = this.doc.slots
-		const selected = this.selected === null ? -1 : result.origin.indexOf(this.selected)
 		this.doc.slots = result.origin.map((origin) => (origin >= 0 && slots[origin]) || emptySlot())
 		layout.areas = result.areas
 		this.reclamp()
-		this.selected = selected >= 0 ? selected : null
-		this.selectedArea = result.index
+		this.selected = result.index
 		this.commit()
 	}
 
@@ -398,7 +383,6 @@ export class Editor {
 		this.doc.layout = layout
 		this.reclamp()
 		this.selected = null
-		this.selectedArea = null
 		this.commit()
 	}
 
@@ -551,7 +535,6 @@ export class Editor {
 
 	/** Uploads images. The first one goes to `target`, the others fill the empty slots. */
 	async addFiles(files: Iterable<File>, target: number | null = null) {
-		if (this.mode !== 'image') return
 		const accepted = [...files].filter(
 			(file) => file.type.startsWith('image/') || /\.(heic|heif|avif)$/i.test(file.name)
 		)
