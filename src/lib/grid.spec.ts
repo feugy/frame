@@ -55,6 +55,20 @@ describe('remapSlots', () => {
 		expect(result).toEqual(['big', null, 's1', null, null, 's2', 's3', 's4', 's5'])
 	})
 
+	it('moves the images without a place to the empty areas, in reading order', () => {
+		// "Classique 3 x 3" (6 images) to a 2 x 2 grid: 3 new areas start in the old large area.
+		const before = areasWithBig(3, 3)
+		const slots = before.map((_, index) => slot(index === 0 ? 'big' : `s${index}`))
+		const result = remapSlots(before, slots, singleAreas(2, 2)).map((s) => s.imageId)
+		expect(result).toEqual(['big', 's1', 's2', 's3'])
+	})
+
+	it('keeps an image in the list when there is no empty area for it', () => {
+		const before = singleAreas(3, 1)
+		const result = remapSlots(before, ['a', 'b', 'c'].map(slot), singleAreas(2, 1))
+		expect(result.map((s) => s.imageId)).toEqual(['a', 'b'])
+	})
+
 	it('keeps each image at its position when the grid grows', () => {
 		const before = singleAreas(2, 2)
 		const after = resizeAreas(before, 3, 2)
