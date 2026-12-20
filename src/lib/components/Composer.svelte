@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus, Move } from '@lucide/svelte'
+	import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus } from '@lucide/svelte'
 	import type { Side } from '#lib/grid.ts'
 	import { areaRects, canvasSize, innerRect, type Rect } from '#lib/layout.ts'
 	import { renderComposition } from '#lib/render.ts'
@@ -667,27 +667,6 @@
 								/>
 							</button>
 						</div>
-					{:else}
-						<button
-							type="button"
-							title="Glisser pour déplacer le contenu vers une autre case"
-							aria-label="Déplacer le contenu de la case"
-							class={[
-								'absolute top-1.5 left-1.5 flex size-7 cursor-move items-center justify-center rounded-full bg-black/55 text-white shadow transition-opacity',
-								isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
-							]}
-							onpointerdown={(event) => {
-								event.stopPropagation()
-								event.preventDefault()
-								drag.start(
-									event,
-									{ kind: 'slot', index },
-									slot.imageId ? editor.sources.get(slot.imageId) : undefined
-								)
-							}}
-						>
-							<Move class="size-4" />
-						</button>
 					{/if}
 				</div>
 			{/each}

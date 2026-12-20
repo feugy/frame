@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation'
 	import { page } from '$app/state'
+	import { untrack } from 'svelte'
 	import { CircleAlert, CircleCheck, LoaderCircle, Redo2, Save, Undo2 } from '@lucide/svelte'
 	import Composer from '#lib/components/Composer.svelte'
 	import ExportMenu from '#lib/components/ExportMenu.svelte'
@@ -124,7 +125,12 @@
 
 	$effect(() => {
 		// Always show the mode in the URL.
-		if (!page.url.hash) goto(MODE_HASH.image, { replace: true, reset: false })
+		// Without mode in the URL: the layout comes first in a project without images.
+		if (!page.url.hash)
+			goto(untrack(() => editor.doc.images.length) ? MODE_HASH.image : MODE_HASH.layout, {
+				replace: true,
+				reset: false
+			})
 	})
 
 	function selectMode(mode: 'image' | 'layout') {
