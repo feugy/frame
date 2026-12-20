@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultText } from './project'
-import { layoutText, textFont, wrapText } from './text'
+import { layoutText, textBounds, textFont, wrapText } from './text'
 
 /** Each character is 10 px wide. */
 const measure = (text: string) => text.length * 10
@@ -77,5 +77,15 @@ describe('textFont', () => {
 	it('gives the style, the weight, the size in pixels and the font family', () => {
 		const text = { ...defaultText(), size: 50, bold: true, italic: true, font: 'serif' as const }
 		expect(textFont(text, 2)).toBe('italic 700 100px "Playfair Display Variable", Georgia, serif')
+	})
+})
+
+describe('textBounds', () => {
+	it('gives the box of the lines, and nothing without text', () => {
+		const frame = { x: 0, y: 0, w: 400, h: 300 }
+		const text = { ...defaultText(), content: 'abcd\nab', size: 20, lineHeight: 1, padding: 0 }
+		// Lines of 40 px and 20 px, centered: x 180-220, 2 lines of 20 px around y 150.
+		expect(textBounds(text, frame, 1, measure)).toEqual({ x: 180, y: 130, w: 40, h: 40 })
+		expect(textBounds({ ...text, content: '' }, frame, 1, measure)).toBeNull()
 	})
 })

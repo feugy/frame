@@ -107,3 +107,20 @@ export function layoutText(
 		return { text: line, x, y: top + (index + 0.5) * lineHeight }
 	})
 }
+
+/** The box of the text lines in the frame (for example to find a click on the text). */
+export function textBounds(
+	text: SlotText,
+	frame: Rect,
+	unit: number,
+	measure: Measure
+): Rect | null {
+	const lines = layoutText(text, frame, unit, measure).filter((line) => line.text)
+	if (lines.length === 0) return null
+	const half = (text.size * unit * text.lineHeight) / 2
+	const left = Math.min(...lines.map((line) => line.x))
+	const right = Math.max(...lines.map((line) => line.x + measure(line.text)))
+	const top = lines[0].y - half
+	const bottom = lines.at(-1)!.y + half
+	return { x: left, y: top, w: right - left, h: bottom - top }
+}

@@ -40,9 +40,9 @@
 	]
 
 	const aligns = [
-		{ value: 'left', label: 'Aligner à gauche', icon: TextAlignStart },
-		{ value: 'center', label: 'Centrer', icon: TextAlignCenter },
-		{ value: 'right', label: 'Aligner à droite', icon: TextAlignEnd }
+		{ value: 'left', label: 'Aligner les lignes à gauche', icon: TextAlignStart },
+		{ value: 'center', label: 'Centrer les lignes', icon: TextAlignCenter },
+		{ value: 'right', label: 'Aligner les lignes à droite', icon: TextAlignEnd }
 	] as const
 
 	/** Position of the text block: 3 x 3 points, by rows (top, middle, bottom). */

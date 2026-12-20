@@ -5,7 +5,7 @@
 	import { renderComposition } from '#lib/render.ts'
 	import { untrack } from 'svelte'
 	import { BASE_SIZE, FONTS, hasContent, type Project, singleAreas } from '#lib/project.ts'
-	import { textFont } from '#lib/text.ts'
+	import { textBounds, textFont } from '#lib/text.ts'
 	import { loadFonts } from '#lib/client/fonts.ts'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import type { DragState } from '#lib/client/drag.svelte.ts'
@@ -55,6 +55,44 @@
 	})
 
 	// Text edition ----------------------------------------------------------
+
+	/** The last pointer gesture on a slot moved the image: its click is not a click on the text. */
+	let clickMoved = false
+	/** The last pointer down on a slot was on its text. */
+	let clickOnText = false
+
+	/** Canvas context to measure the texts, as the render does. */
+	let measureContext: CanvasRenderingContext2D | null = null
+
+	/** Box of the text of each slot, in base units: a click on it edits the text. */
+	const textHits = $derived.by(() => {
+		void fontsVersion
+		if (layoutMode || typeof document === 'undefined') return []
+		measureContext ??= document.createElement('canvas').getContext('2d')
+		const context = measureContext
+		if (!context) return []
+		return doc.slots.map((slot, index) => {
+			const rect = rects[index]
+			if (!slot.text || !rect || editor.editingText === index) return null
+			context.font = textFont(slot.text, 1)
+			context.letterSpacing = `${slot.text.letterSpacing}px`
+			const bounds = textBounds(
+				slot.text,
+				innerRect(rect, layout),
+				1,
+				(value) => context.measureText(value).width
+			)
+			// Position in the slot element, in percent of the slot.
+			return bounds
+				? {
+						left: `${((bounds.x - rect.x) / rect.w) * 100}%`,
+						top: `${((bounds.y - rect.y) / rect.h) * 100}%`,
+						width: `${(bounds.w / rect.w) * 100}%`,
+						height: `${(bounds.h / rect.h) * 100}%`
+					}
+				: null
+		})
+	})
 
 	// The edition ends when an other slot gets the selection, or out of image mode.
 	$effect(() => {
@@ -144,6 +182,9 @@
 
 	function onpointerdown(event: PointerEvent, index: number) {
 		if (event.button !== 0 || drag.active) return
+		clickMoved = false
+		// Read it now: the pointer capture below gives the click to the slot, not to the text.
+		clickOnText = !!(event.target as HTMLElement).closest('[data-text-hit]')
 		const wasSelected = editor.selected === index
 		editor.selected = index
 		const slot = doc.slots[index]
@@ -218,6 +259,7 @@
 		}
 		// A second click on the selected image clears the selection.
 		if (gesture && gesture.toggle && !gesture.moved) editor.selected = null
+		clickMoved = gesture?.moved ?? false
 		gesture = null
 		ghostSlot = null
 		editor.commit()
@@ -588,10 +630,26 @@
 							editor.selected = index
 						}
 					}}
+					onclick={() => {
+						// A click (not a drag) on the text edits it.
+						if (clickOnText && !clickMoved) editor.startTextEdit(index)
+					}}
 					ondragover={(event) => ondragover(event, index)}
 					ondragleave={() => (fileTarget = null)}
 					ondrop={(event) => ondrop(event, index)}
 				>
+					{#if textHits[index]}
+						{@const hit = textHits[index]}
+						<div
+							data-text-hit
+							class="absolute cursor-text"
+							title="Cliquer pour modifier le texte"
+							style:left={hit.left}
+							style:top={hit.top}
+							style:width={hit.width}
+							style:height={hit.height}
+						></div>
+					{/if}
 					{#if !hasContent(slot)}
 						<!-- Empty area: a click selects it (for a color or a text), the icon adds a photo. -->
 						<div class="flex h-full w-full items-center justify-center">
