@@ -1,4 +1,20 @@
 <script lang="ts">
+	import {
+		Download,
+		Expand,
+		FlipHorizontal2,
+		Image as ImageIcon,
+		ImageMinus,
+		ImagePlus,
+		Info,
+		LayoutGrid,
+		LoaderCircle,
+		MousePointerClick,
+		Palette,
+		RotateCcw,
+		RotateCw,
+		Shrink
+	} from '@lucide/svelte'
 	import { EXPORT_FORMATS, type Editor, type ExportFormat } from '#lib/client/editor.svelte.ts'
 	import { minZoom, slotRects } from '#lib/layout.ts'
 	import {
@@ -67,13 +83,18 @@
 	}
 </script>
 
-{#snippet section(title: string)}
-	<h2 class="mb-3 text-xs font-semibold tracking-wide text-neutral-500 uppercase">{title}</h2>
+{#snippet section(Icon: typeof LayoutGrid, title: string)}
+	<h2
+		class="mb-3 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-neutral-500 uppercase"
+	>
+		<Icon class="size-4" />
+		{title}
+	</h2>
 {/snippet}
 
 <div class="flex flex-col gap-6">
 	<section>
-		{@render section('Grande image')}
+		{@render section(LayoutGrid, 'Grande image')}
 		<div class="grid grid-cols-4 gap-2">
 			{#each BIG_POSITIONS as position (position)}
 				{@const rects = slotRects(position, { ...doc.style, padding: 8, gap: 40 }, 100)}
@@ -106,7 +127,7 @@
 	</section>
 
 	<section>
-		{@render section('Style')}
+		{@render section(Palette, 'Style')}
 		<div class="flex flex-col gap-3">
 			<!-- One grid for all rows: the sliders stay aligned and can shrink. -->
 			<div
@@ -149,11 +170,15 @@
 	</section>
 
 	<section>
-		{@render section(selected === null ? 'Image' : `Image - case ${selected + 1}`)}
+		{@render section(ImageIcon, selected === null ? 'Image' : `Image - case ${selected + 1}`)}
 		{#if selected === null || !slot}
-			<p class="text-sm text-neutral-500">Sélectionnez une case de la grille.</p>
+			<p class="flex items-center gap-2 text-sm text-neutral-500">
+				<MousePointerClick class="size-4 shrink-0" />
+				Sélectionnez une case de la grille.
+			</p>
 		{:else if !slot.imageId}
-			<p class="text-sm text-neutral-500">
+			<p class="flex items-center gap-2 text-sm text-neutral-500">
+				<ImagePlus class="size-4 shrink-0" />
 				Case vide. Cliquez dessus ou glissez une image de la liste.
 			</p>
 		{:else}
@@ -231,17 +256,17 @@
 				</div>
 				<div class="grid grid-cols-3 gap-2 text-xs">
 					<button type="button" class="btn" onclick={() => editor.rotateBy(index, -90)}>
-						⟲ 90°
+						<RotateCcw class="size-4" /> 90°
 					</button>
 					<button type="button" class="btn" onclick={() => editor.rotateBy(index, 90)}>
-						⟳ 90°
+						<RotateCw class="size-4" /> 90°
 					</button>
 					<button
 						type="button"
 						class={['btn', slot.crop.flip && 'btn-on']}
 						onclick={() => editor.flip(index)}
 					>
-						⇋ Miroir
+						<FlipHorizontal2 class="size-4" /> Miroir
 					</button>
 					<button
 						type="button"
@@ -249,7 +274,7 @@
 						title="L'image couvre la case"
 						onclick={() => editor.fill(index)}
 					>
-						Remplir
+						<Expand class="size-4" /> Remplir
 					</button>
 					<button
 						type="button"
@@ -257,20 +282,30 @@
 						title="L'image entière est visible"
 						onclick={() => editor.fit(index)}
 					>
-						Ajuster
+						<Shrink class="size-4" /> Ajuster
 					</button>
-					<button type="button" class="btn" onclick={() => editor.clearSlot(index)}>Retirer</button>
+					<button
+						type="button"
+						class="btn"
+						title="Retirer l'image de la case"
+						onclick={() => editor.clearSlot(index)}
+					>
+						<ImageMinus class="size-4" /> Retirer
+					</button>
 				</div>
-				<p class="text-xs text-neutral-500">
-					Glissez l'image pour la recadrer. Molette ou pincement pour zoomer. Rotation à deux
-					doigts, ou ⌥ + ← / → (Maj : 0,1°). Double-clic pour réinitialiser le cadrage.
+				<p class="flex gap-1.5 text-xs text-neutral-500">
+					<Info class="mt-px size-3.5 shrink-0" />
+					<span>
+						Glissez l'image pour la recadrer. Molette ou pincement pour zoomer. Rotation à deux
+						doigts, ou ⌥ + ← / → (Maj : 0,1°). Double-clic pour réinitialiser le cadrage.
+					</span>
 				</p>
 			</div>
 		{/if}
 	</section>
 
 	<section>
-		{@render section('Export')}
+		{@render section(Download, 'Export')}
 		<div class="flex flex-col gap-3">
 			<div class="grid grid-cols-2 gap-2">
 				<label class="flex flex-col gap-1 text-xs text-neutral-600">
@@ -292,11 +327,15 @@
 			</div>
 			<button
 				type="button"
-				class="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+				class="inline-flex items-center justify-center gap-2 rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
 				disabled={exporting}
 				onclick={runExport}
 			>
-				{exporting ? 'Export…' : "Exporter l'image"}
+				{#if exporting}
+					<LoaderCircle class="size-4 animate-spin" /> Export…
+				{:else}
+					<Download class="size-4" /> Exporter l'image
+				{/if}
 			</button>
 		</div>
 	</section>

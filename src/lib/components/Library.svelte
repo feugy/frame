@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ImagePlus, Images, LoaderCircle, X } from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import type { DragState } from '#lib/client/drag.svelte.ts'
 	import { MAX_IMAGES } from '#lib/project.ts'
@@ -23,23 +24,27 @@
 	]}
 >
 	<div class="mb-2 flex items-center justify-between gap-2">
-		<h2 class="text-sm font-semibold text-neutral-800">
-			Images <span class="font-normal text-neutral-500">
+		<h2 class="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-800">
+			<Images class="size-4 text-neutral-500" />
+			Images
+			<span class="font-normal text-neutral-500">
 				{editor.doc.images.length}/{MAX_IMAGES}
 			</span>
 		</h2>
 		<button
 			type="button"
-			class="rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
+			class="inline-flex items-center gap-1.5 rounded-md bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
 			disabled={editor.doc.images.length >= MAX_IMAGES}
 			onclick={onadd}
 		>
+			<ImagePlus class="size-4" />
 			Ajouter des images
 		</button>
 	</div>
 
 	{#if editor.doc.images.length === 0 && editor.uploading === 0}
-		<p class="py-4 text-center text-sm text-neutral-500">
+		<p class="flex flex-col items-center gap-2 py-4 text-center text-sm text-neutral-500">
+			<Images class="size-8 text-neutral-400" strokeWidth={1.5} />
 			Ajoutez 6 images, ou déposez-les sur la grille.
 		</p>
 	{:else}
@@ -82,14 +87,15 @@
 						class="absolute -top-1.5 -right-1.5 hidden size-5 items-center justify-center rounded-full bg-neutral-800 text-xs text-white group-hover:flex focus:flex"
 						onclick={() => editor.removeImage(image.id)}
 					>
-						×
+						<X class="size-3.5" strokeWidth={2.5} />
 					</button>
 				</li>
 			{/each}
 			{#each { length: editor.uploading } as _, index (index)}
 				<li
-					class="flex size-16 animate-pulse items-center justify-center rounded-md bg-neutral-200 text-[10px] text-neutral-500"
+					class="flex size-16 flex-col items-center justify-center gap-1 rounded-md bg-neutral-200 text-[10px] text-neutral-500"
 				>
+					<LoaderCircle class="size-4 animate-spin" />
 					Envoi…
 				</li>
 			{/each}

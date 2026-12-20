@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ImagePlus, Move } from '@lucide/svelte'
 	import { innerRect, slotRects } from '#lib/layout.ts'
 	import { renderComposition } from '#lib/render.ts'
 	import type { Project } from '#lib/project.ts'
@@ -213,7 +214,7 @@
 				<div
 					class="pointer-events-none flex h-full w-full flex-col items-center justify-center gap-1 text-center text-xs text-neutral-500"
 				>
-					<span class="text-2xl leading-none">+</span>
+					<ImagePlus class={index === 0 ? 'size-8' : 'size-6'} strokeWidth={1.5} />
 					{#if index === 0}<span>Grande image</span>{/if}
 				</div>
 			{:else}
@@ -231,11 +232,7 @@
 						drag.start(event, { kind: 'slot', index }, editor.sources.get(slot.imageId!))
 					}}
 				>
-					<svg viewBox="0 0 16 16" class="size-4" fill="currentColor" aria-hidden="true">
-						<path
-							d="M8 0 5.5 2.5h1.75v4.75H2.5V5.5L0 8l2.5 2.5V8.75h4.75v4.75H5.5L8 16l2.5-2.5H8.75V8.75h4.75v1.75L16 8l-2.5-2.5v1.75H8.75V2.5h1.75z"
-						/>
-					</svg>
+					<Move class="size-4" />
 				</button>
 			{/if}
 		</div>

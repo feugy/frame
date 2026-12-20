@@ -1,5 +1,16 @@
 <script lang="ts">
 	import { beforeNavigate } from '$app/navigation'
+	import {
+		ArrowLeft,
+		CircleAlert,
+		CircleCheck,
+		CircleDot,
+		CloudCheck,
+		LoaderCircle,
+		Redo2,
+		Save,
+		Undo2
+	} from '@lucide/svelte'
 	import Composer from '#lib/components/Composer.svelte'
 	import Inspector from '#lib/components/Inspector.svelte'
 	import Library from '#lib/components/Library.svelte'
@@ -141,7 +152,13 @@
 	<header
 		class="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-neutral-200 bg-white/90 px-4 py-2 backdrop-blur"
 	>
-		<a href="/" class="text-sm font-semibold text-neutral-900 hover:text-sky-600">← Frame</a>
+		<a
+			href="/"
+			class="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-900 hover:text-sky-600"
+		>
+			<ArrowLeft class="size-4" />
+			Frame
+		</a>
 		<input
 			type="text"
 			aria-label="Nom du projet"
@@ -159,38 +176,48 @@
 				type="button"
 				class="btn"
 				title="Annuler (⌘Z)"
+				aria-label="Annuler"
 				disabled={!editor.canUndo}
 				onclick={() => editor.undo()}
 			>
-				↶
+				<Undo2 class="size-4" />
 			</button>
 			<button
 				type="button"
 				class="btn"
 				title="Rétablir (⇧⌘Z)"
+				aria-label="Rétablir"
 				disabled={!editor.canRedo}
 				onclick={() => editor.redo()}
 			>
-				↷
+				<Redo2 class="size-4" />
 			</button>
-			<span class="w-40 text-right text-xs text-neutral-500" aria-live="polite">
+			<span
+				class="inline-flex w-48 items-center justify-end gap-1.5 text-right text-xs text-neutral-500"
+				aria-live="polite"
+			>
 				{#if editor.saving}
+					<LoaderCircle class="size-3.5 shrink-0 animate-spin" />
 					Enregistrement…
 				{:else if editor.uploading}
+					<LoaderCircle class="size-3.5 shrink-0 animate-spin" />
 					Envoi des images…
 				{:else if editor.dirty}
+					<CircleDot class="size-3.5 shrink-0 text-amber-500" />
 					Modifications non enregistrées
 				{:else}
+					<CloudCheck class="size-3.5 shrink-0 text-emerald-600" />
 					Enregistré
 				{/if}
 			</span>
 			<button
 				type="button"
-				class="rounded-md bg-neutral-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-neutral-700 disabled:opacity-50"
+				class="inline-flex items-center gap-1.5 rounded-md bg-neutral-900 px-4 py-1.5 text-sm font-semibold text-white hover:bg-neutral-700 disabled:opacity-50"
 				title="Enregistrer (⌘S)"
 				disabled={editor.saving || editor.uploading > 0 || !editor.dirty}
 				onclick={() => editor.save()}
 			>
+				<Save class="size-4" />
 				Enregistrer
 			</button>
 		</div>
@@ -227,10 +254,15 @@
 	<div
 		role={editor.message.kind === 'error' ? 'alert' : 'status'}
 		class={[
-			'fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-sm shadow-lg',
+			'fixed bottom-4 left-1/2 z-50 inline-flex -translate-x-1/2 items-center gap-2 rounded-lg px-4 py-2 text-sm shadow-lg',
 			editor.message.kind === 'error' ? 'bg-red-600 text-white' : 'bg-neutral-900 text-white'
 		]}
 	>
+		{#if editor.message.kind === 'error'}
+			<CircleAlert class="size-4 shrink-0" />
+		{:else}
+			<CircleCheck class="size-4 shrink-0" />
+		{/if}
 		{editor.message.text}
 	</div>
 {/if}

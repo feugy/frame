@@ -23,6 +23,7 @@
 		"@vercel/blob": "^3.0.0"
 	},
 	"devDependencies": {
+		"@lucide/svelte": "^1.94.0",
 		"@sveltejs/adapter-vercel": "^7.0.5",
 		"@sveltejs/kit": "^3.5.3",
 		"@sveltejs/ts-content-mapper": "^0.2.1",
