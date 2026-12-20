@@ -12,8 +12,8 @@
 	let { mode, onmode }: Props = $props()
 
 	const MODES = [
-		{ key: 'layout', label: 'Mise en page', icon: LayoutGrid },
-		{ key: 'image', label: 'Image', icon: SlidersHorizontal }
+		{ key: 'image', label: 'Image', icon: SlidersHorizontal },
+		{ key: 'layout', label: 'Mise en page', icon: LayoutGrid }
 	] as const
 </script>
 
