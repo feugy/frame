@@ -11,7 +11,7 @@
 	import { areaRects, canvasSize, innerRect, type Rect } from '#lib/layout.ts'
 	import { renderComposition } from '#lib/render.ts'
 	import { untrack } from 'svelte'
-	import { BASE_SIZE, FONTS, hasContent, type Project, singleAreas } from '#lib/project.ts'
+	import { BASE_SIZE, FONTS, hasContent, type Project } from '#lib/project.ts'
 	import { DECORATION_THICKNESS, textBounds, textFont, UNDERLINE_OFFSET } from '#lib/text.ts'
 	import { loadFonts } from '#lib/client/fonts.ts'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
@@ -34,7 +34,6 @@
 	const layout = $derived(doc.layout)
 	const size = $derived(canvasSize(layout))
 	const rects = $derived(areaRects(layout))
-	const cells = $derived(areaRects({ ...layout, areas: singleAreas(layout.columns, layout.rows) }))
 	/** Display pixels for one base unit. */
 	const scale = $derived(width / BASE_SIZE)
 
@@ -457,18 +456,6 @@
 	></canvas>
 
 	<div class="pointer-events-none absolute inset-0" style:transform={gridTransform}>
-		{#if editor.selected === null}
-			<!-- No selection: the grid is in edition. Its cells show, for reference only. -->
-			{#each cells as cell, index (index)}
-				<div
-					class="absolute outline outline-sky-500/25"
-					style:left={box(cell).left}
-					style:top={box(cell).top}
-					style:width={box(cell).width}
-					style:height={box(cell).height}
-				></div>
-			{/each}
-		{/if}
 		{#each rects as rect, index (index)}
 			{@const slot = doc.slots[index]}
 			{@const isSelected = editor.selected === index}
