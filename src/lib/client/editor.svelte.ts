@@ -10,6 +10,7 @@ import {
 } from '../grid'
 import {
 	clampCrop,
+	containZoom,
 	coverZoom,
 	fitZoom,
 	mirrorCrop,
@@ -547,7 +548,11 @@ export class Editor {
 	}
 
 	fit(index: number) {
-		this.setCrop(index, { zoom: 0, x: 0, y: 0 })
+		const slot = this.doc.slots[index]
+		const asset = this.asset(slot?.imageId ?? null)
+		const frame = this.frame(index)
+		if (!slot || !asset || !frame) return
+		this.setCrop(index, { zoom: containZoom(asset, slot.crop, frame), x: 0, y: 0 })
 		this.commit()
 	}
 

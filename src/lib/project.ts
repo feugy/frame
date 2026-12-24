@@ -198,6 +198,8 @@ export const LAYOUT_LIMITS = {
 export type StyleKey = 'padding' | 'gap' | 'borderWidth' | 'radius'
 
 export const ZOOM_MAX = 8
+/** Smallest image zoom (1 = the image covers its area): the image can be much smaller than it. */
+export const ZOOM_MIN = 0.1
 
 export const defaultCrop = (): Crop => ({
 	zoom: 1,

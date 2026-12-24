@@ -7,6 +7,7 @@ import {
 	fitZoom,
 	innerRect,
 	minZoom,
+	containZoom,
 	mirrorCrop,
 	placement,
 	type Rect,
@@ -128,10 +129,30 @@ describe('crop', () => {
 		expect(crop.y).toBeCloseTo(0)
 	})
 
-	it('allows zoom down to "contain" and up to the maximum', () => {
-		expect(minZoom(landscape, defaultCrop(), frame)).toBeCloseTo(2 / 3)
-		expect(clampCrop(landscape, { ...defaultCrop(), zoom: 0.1 }, frame).zoom).toBeCloseTo(2 / 3)
+	it('allows zoom down to 10 % (under "contain") and up to the maximum', () => {
+		expect(containZoom(landscape, defaultCrop(), frame)).toBeCloseTo(2 / 3)
+		expect(minZoom(landscape, defaultCrop(), frame)).toBeCloseTo(0.1)
+		expect(clampCrop(landscape, { ...defaultCrop(), zoom: 0.01 }, frame).zoom).toBeCloseTo(0.1)
 		expect(clampCrop(landscape, { ...defaultCrop(), zoom: 100 }, frame).zoom).toBe(8)
+	})
+
+	it('keeps "contain" as the minimum for an image that needs less than 10 %', () => {
+		const strip = { width: 4000, height: 100 }
+		const contain = containZoom(strip, defaultCrop(), frame)
+		expect(contain).toBeLessThan(0.1)
+		expect(minZoom(strip, defaultCrop(), frame)).toBeCloseTo(contain)
+	})
+
+	it('keeps a small image inside its frame', () => {
+		const crop = clampCrop(landscape, { ...defaultCrop(), zoom: 0.2, x: 5, y: -5 }, frame)
+		// The center of the image, relative to the frame.
+		const place = placement(landscape, crop, frame)
+		expect(place.width).toBeCloseTo(30)
+		expect(place.cx - place.width / 2).toBeGreaterThanOrEqual(-1e-9)
+		expect(place.cy - place.height / 2).toBeGreaterThanOrEqual(-1e-9)
+		expect(place.cx + place.width / 2).toBeLessThanOrEqual(frame.w + 1e-9)
+		expect(place.cy + place.height / 2).toBeLessThanOrEqual(frame.h + 1e-9)
+		expect(place.cx + place.width / 2).toBeCloseTo(frame.w)
 	})
 
 	it('covers a wide frame with a landscape image', () => {

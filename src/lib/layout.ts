@@ -1,4 +1,12 @@
-import { BASE_SIZE, type Crop, FORMATS, type Layout, normalizeAngle, ZOOM_MAX } from './project'
+import {
+	BASE_SIZE,
+	type Crop,
+	FORMATS,
+	type Layout,
+	normalizeAngle,
+	ZOOM_MAX,
+	ZOOM_MIN
+} from './project'
 
 export interface Rect {
 	x: number
@@ -126,11 +134,16 @@ function coverScale(image: Size, crop: Crop, frame: Rect) {
 	return Math.max(needed.width / image.width, needed.height / image.height)
 }
 
-/** Smallest zoom: the whole image is visible in the frame ("contain"). */
-export function minZoom(image: Size, crop: Crop, frame: Rect = UNIT) {
+/** Zoom where the whole image is visible in the frame ("contain", the "Ajuster" action). */
+export function containZoom(image: Size, crop: Crop, frame: Rect = UNIT) {
 	const box = rotatedBox(image, crop)
 	const contain = Math.min(frame.w / box.width, frame.h / box.height)
 	return contain / coverScale(image, crop, frame)
+}
+
+/** Smallest zoom: ZOOM_MIN, or "contain" when the whole image needs less (a very long image). */
+export function minZoom(image: Size, crop: Crop, frame: Rect = UNIT) {
+	return Math.min(ZOOM_MIN, containZoom(image, crop, frame))
 }
 
 /** Position of the frame center, relative to the image center, along the image axes (frame pixels). */
