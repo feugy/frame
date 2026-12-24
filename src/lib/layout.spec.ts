@@ -143,16 +143,12 @@ describe('crop', () => {
 		expect(minZoom(strip, defaultCrop(), frame)).toBeCloseTo(contain)
 	})
 
-	it('keeps a small image inside its frame', () => {
+	it('lets a small image go out of its frame, with its center in the frame', () => {
 		const crop = clampCrop(landscape, { ...defaultCrop(), zoom: 0.2, x: 5, y: -5 }, frame)
-		// The center of the image, relative to the frame.
+		// The center of the image, relative to the frame: on the right and top edges.
 		const place = placement(landscape, crop, frame)
-		expect(place.width).toBeCloseTo(30)
-		expect(place.cx - place.width / 2).toBeGreaterThanOrEqual(-1e-9)
-		expect(place.cy - place.height / 2).toBeGreaterThanOrEqual(-1e-9)
-		expect(place.cx + place.width / 2).toBeLessThanOrEqual(frame.w + 1e-9)
-		expect(place.cy + place.height / 2).toBeLessThanOrEqual(frame.h + 1e-9)
-		expect(place.cx + place.width / 2).toBeCloseTo(frame.w)
+		expect([place.cx, place.cy]).toEqual([frame.w, 0])
+		expect(clampCrop(landscape, { ...defaultCrop(), zoom: 0.2, x: 0.3 }, frame).x).toBe(0.3)
 	})
 
 	it('covers a wide frame with a landscape image', () => {

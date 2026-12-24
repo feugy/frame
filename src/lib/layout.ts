@@ -175,11 +175,9 @@ export function clampCrop(image: Size, crop: Crop, frame: Rect = UNIT): Crop {
 		const maxV = Math.max(0, (image.height * scale - needed.height) / 2)
 		return { ...crop, zoom, ...offsetFor(clamp(u, maxU), clamp(v, maxV), crop, frame) }
 	}
-	// The image is smaller than the frame: it can move, but it stays inside the frame.
-	const box = rotatedBox(image, crop)
-	const maxX = Math.abs(box.width * scale - frame.w) / 2 / frame.w
-	const maxY = Math.abs(box.height * scale - frame.h) / 2 / frame.h
-	return { ...crop, zoom, x: clamp(crop.x, maxX), y: clamp(crop.y, maxY) }
+	// The image does not cover the frame: it can go out of the frame, but its center stays in the
+	// frame, so that a part of it stays visible.
+	return { ...crop, zoom, x: clamp(crop.x, 0.5), y: clamp(crop.y, 0.5) }
 }
 
 /** Sets the rotation. The image turns around the frame center, so the visible area stays centered. */
