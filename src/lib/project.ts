@@ -335,12 +335,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isId = (value: unknown): value is string =>
 	typeof value === 'string' && UUID.test(value)
 
-export const imageKey = (projectId: string, imageId: string) =>
-	`projects/${projectId}/images/${imageId}.jpg`
+/** Formats of the stored images: JPEG, or WebP (PNG as a fallback) for an image with transparency. */
+export const IMAGE_TYPES = { jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png' } as const
+export type ImageExtension = keyof typeof IMAGE_TYPES
+
+export const imageKey = (projectId: string, imageId: string, extension: ImageExtension = 'jpg') =>
+	`projects/${projectId}/images/${imageId}.${extension}`
+
+/** Content type of a stored image, from the extension of its key. */
+export const imageType = (key: string) =>
+	IMAGE_TYPES[key.slice(key.lastIndexOf('.') + 1) as ImageExtension] as string | undefined
 
 export function isImageKey(value: unknown, projectId?: string): value is string {
 	if (typeof value !== 'string') return false
-	const match = /^projects\/([^/]+)\/images\/([^/]+)\.jpg$/.exec(value)
+	const match = /^projects\/([^/]+)\/images\/([^/]+)\.(?:jpg|webp|png)$/.exec(value)
 	return !!match && isId(match[1]) && isId(match[2]) && (!projectId || match[1] === projectId)
 }
 

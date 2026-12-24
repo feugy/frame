@@ -556,7 +556,7 @@ export class Editor {
 	/** Uploads images. The first one goes to `target`, the others fill the empty slots. */
 	async addFiles(files: Iterable<File>, target: number | null = null) {
 		const accepted = [...files].filter(
-			(file) => file.type.startsWith('image/') || /\.(heic|heif|avif)$/i.test(file.name)
+			(file) => file.type.startsWith('image/') || /\.(heic|heif|avif|svg)$/i.test(file.name)
 		)
 		const room = MAX_IMAGES - this.doc.images.length - this.uploading
 		if (accepted.length > room) {

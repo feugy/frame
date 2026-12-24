@@ -25,7 +25,8 @@ export interface Storage {
 const CONTENT_TYPES: Record<string, string> = {
 	'.json': 'application/json',
 	'.jpg': 'image/jpeg',
-	'.png': 'image/png'
+	'.png': 'image/png',
+	'.webp': 'image/webp'
 }
 
 class LocalStorage implements Storage {

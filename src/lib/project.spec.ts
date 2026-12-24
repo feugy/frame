@@ -5,6 +5,8 @@ import {
 	defaultText,
 	hasContent,
 	imageKey,
+	imageType,
+	isImageKey,
 	defaultLayout,
 	isId,
 	sameLayout,
@@ -57,6 +59,28 @@ describe('project', () => {
 		const project = sanitizeProject(old, ID)
 		expect(project).not.toHaveProperty('templateId')
 		expect(sameLayout(project.layout, old.layout)).toBe(true)
+	})
+})
+
+describe('image keys', () => {
+	const project = '11111111-1111-4111-8111-111111111111'
+	const image = '22222222-2222-4222-8222-222222222222'
+
+	it('keeps the transparency formats (WebP, PNG) beside JPEG', () => {
+		for (const extension of ['jpg', 'webp', 'png'] as const) {
+			const key = imageKey(project, image, extension)
+			expect(isImageKey(key, project)).toBe(true)
+		}
+		expect(imageKey(project, image)).toMatch(/\.jpg$/)
+		expect(isImageKey(`projects/${project}/images/${image}.gif`)).toBe(false)
+		expect(isImageKey(imageKey(project, image, 'webp'), image)).toBe(false)
+	})
+
+	it('gives the content type of a key', () => {
+		expect(imageType(imageKey(project, image))).toBe('image/jpeg')
+		expect(imageType(imageKey(project, image, 'webp'))).toBe('image/webp')
+		expect(imageType(imageKey(project, image, 'png'))).toBe('image/png')
+		expect(imageType('a.gif')).toBeUndefined()
 	})
 })
 

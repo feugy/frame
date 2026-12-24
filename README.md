@@ -77,12 +77,12 @@ See `.env.example`.
 ```
 projects/<projectId>/project.json        project data
 projects/<projectId>/preview.jpg         480 px preview for the project list
-projects/<projectId>/images/<imageId>.jpg
+projects/<projectId>/images/<imageId>.jpg|.webp|.png
 templates/<templateId>.json              saved layout templates (shared by all projects)
 templates/seeded.json                   marker: the starter templates were saved once
 ```
 
-The browser decodes each image, applies the EXIF orientation, limits the longest side to 4096 px and encodes it as JPEG. This also removes the metadata (for example GPS data).
+The browser decodes each image, applies the EXIF orientation, limits the longest side to 4096 px and encodes it as JPEG. An image with transparency (PNG, WebP, AVIF…) is encoded as WebP (PNG when the browser cannot encode WebP), so it keeps its transparency. A SVG becomes a WebP image with its longest side at 4096 px: it stays sharp, and the app never serves a SVG (a SVG can hold scripts). This also removes the metadata (for example GPS data).
 
 In Blob mode, the server authenticates to Vercel Blob with OIDC: the SDK pairs `BLOB_STORE_ID` with the short-lived `VERCEL_OIDC_TOKEN`. No long-lived secret is necessary. The browser uploads the images directly to Vercel Blob with a presigned URL from `/api/upload` (`handleUploadPresigned`). Thus the size limit of Vercel functions does not apply. The app reads the private blobs through `/api/files/...`.
 
