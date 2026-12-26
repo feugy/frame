@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { ImagePlus, Images, LoaderCircle, Trash2 } from '@lucide/svelte'
+	import { Download, ImagePlus, Images, LoaderCircle, Trash2 } from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import type { DragState } from '#lib/client/drag.svelte.ts'
-	import { MAX_IMAGES } from '#lib/project.ts'
-	import CardMenu, { MENU_ITEM_DANGER } from './CardMenu.svelte'
+	import { fileUrl } from '#lib/client/images.ts'
+	import { MAX_IMAGES, type ImageAsset } from '#lib/project.ts'
+	import CardMenu, { MENU_ITEM, MENU_ITEM_DANGER } from './CardMenu.svelte'
 
 	interface Props {
 		editor: Editor
@@ -12,6 +13,13 @@
 	}
 
 	let { editor, drag, onadd }: Props = $props()
+
+	/** The original name, with the extension of the stored format (a SVG is stored as WebP). */
+	function downloadName(image: ImageAsset) {
+		const extension = image.key.slice(image.key.lastIndexOf('.') + 1)
+		const base = image.name.replace(/\.[^.]*$/, '') || 'image'
+		return `${base}.${extension}`
+	}
 </script>
 
 <section
@@ -90,6 +98,16 @@
 										</p>
 										<p class="text-neutral-500 tabular-nums">{image.width} × {image.height} px</p>
 									</div>
+									<!-- Same origin: the link downloads the stored file with the session. -->
+									<a
+										role="menuitem"
+										class={MENU_ITEM}
+										href={fileUrl(image.key)}
+										download={downloadName(image)}
+										onclick={close}
+									>
+										<Download class="size-3.5 shrink-0" /> Télécharger
+									</a>
 									<button
 										type="button"
 										role="menuitem"
