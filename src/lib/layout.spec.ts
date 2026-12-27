@@ -202,6 +202,20 @@ describe('crop', () => {
 	})
 })
 
+const ID = '33333333-3333-4333-8333-333333333333'
+
+describe('grid zoom', () => {
+	it('goes from 10 % to 400 %', () => {
+		const zoom = (value: number) =>
+			sanitizeProject({ version: 3, layers: [{ layout: { ...defaultLayout(), zoom: value } }] }, ID)
+				.layers[0].layout.zoom
+		expect(zoom(0.1)).toBe(0.1)
+		expect(zoom(0.05)).toBe(0.1)
+		expect(zoom(0.3)).toBe(0.3)
+		expect(zoom(9)).toBe(4)
+	})
+})
+
 describe('sanitizeProject', () => {
 	const id = '11111111-1111-4111-8111-111111111111'
 	const image = (n: number) => {

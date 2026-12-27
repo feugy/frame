@@ -207,7 +207,8 @@ export const LAYOUT_LIMITS = {
 	gap: { min: 0, max: 80, step: 1 },
 	borderWidth: { min: 0, max: 40, step: 1 },
 	radius: { min: 0, max: 80, step: 1 },
-	zoom: { min: 0.5, max: 4 },
+	/** Zoom of the whole grid: 10 % to 400 %. */
+	zoom: { min: 0.1, max: 4 },
 	offset: 1
 } as const
 
