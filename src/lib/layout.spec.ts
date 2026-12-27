@@ -19,6 +19,8 @@ import {
 	type Crop,
 	createLayer,
 	createProject,
+	freeLayerColor,
+	LAYER_COLORS,
 	defaultCrop,
 	defaultLayout,
 	type Layout,
@@ -257,12 +259,39 @@ describe('sanitizeProject', () => {
 		expect(project.format).toBe('portrait')
 		expect(project.layers).toHaveLength(1)
 		const [layer] = project.layers
-		expect(layer).toMatchObject({ id, name: 'Calque 1', visible: true, locked: false, opacity: 1 })
+		expect(layer).toMatchObject({
+			id,
+			name: 'Calque 1',
+			visible: true,
+			locked: false,
+			opacity: 1,
+			color: LAYER_COLORS[0]
+		})
 		expect(layer.layout.gap).toBe(7)
 		expect(layer.layout).not.toHaveProperty('format')
 		expect(layer.slots[0].imageId).toBe(image(2).id)
 		// The layer id stays the same at each read, until the next save.
 		expect(sanitizeProject(old, id).layers[0].id).toBe(id)
+	})
+
+	it('gives the free colors to the layers without color, and keeps the saved colors', () => {
+		const project = sanitizeProject(
+			{
+				version: 3,
+				layers: [{}, { color: LAYER_COLORS[0] }, { color: 'blue' }, { color: '#ABCDEF' }]
+			},
+			id
+		)
+		expect(project.layers.map((layer) => layer.color)).toEqual([
+			LAYER_COLORS[1],
+			LAYER_COLORS[0],
+			LAYER_COLORS[2],
+			'#abcdef'
+		])
+		// After all the colors of the palette: the colors again, in order.
+		const many = LAYER_COLORS.map((color) => ({ color }))
+		expect(freeLayerColor(many)).toBe(LAYER_COLORS[0])
+		expect(freeLayerColor([...many, { color: LAYER_COLORS[0] }])).toBe(LAYER_COLORS[1])
 	})
 
 	it('corrects the layers: limits, names, ids, number', () => {

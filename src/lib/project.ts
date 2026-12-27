@@ -167,12 +167,35 @@ export interface Layer {
 	locked: boolean
 	/** 0 to 1, for the whole layer. */
 	opacity: number
+	/** Color of the layer in the editor (selection lines, panel): one of LAYER_COLORS. */
+	color: string
 	layout: Layout
 	/** slots[i] goes in layout.areas[i]. */
 	slots: Slot[]
 }
 
 export const MAX_LAYERS = 20
+
+/** Colors of the layers in the editor, in the order of use. The first one is the selection blue. */
+export const LAYER_COLORS = [
+	'#0ea5e9',
+	'#f97316',
+	'#22c55e',
+	'#a855f7',
+	'#ef4444',
+	'#eab308',
+	'#ec4899',
+	'#14b8a6'
+] as const
+
+/** The first color that no layer has (after all of them: the colors again, in order). */
+export function freeLayerColor(layers: readonly Pick<Layer, 'color'>[]): string {
+	const used = new Set(layers.map((layer) => layer.color))
+	return (
+		LAYER_COLORS.find((color) => !used.has(color)) ??
+		LAYER_COLORS[layers.length % LAYER_COLORS.length]
+	)
+}
 
 export interface Project {
 	version: 3
@@ -336,7 +359,8 @@ export const STARTER_TEMPLATES: readonly Template[] = [
 export function createLayer(
 	name: string,
 	layout: Layout = defaultLayout(),
-	id: string = crypto.randomUUID()
+	id: string = crypto.randomUUID(),
+	color: string = LAYER_COLORS[0]
 ): Layer {
 	return {
 		id,
@@ -344,6 +368,7 @@ export function createLayer(
 		visible: true,
 		locked: false,
 		opacity: 1,
+		color,
 		layout,
 		slots: layout.areas.map(emptySlot)
 	}
@@ -543,7 +568,7 @@ function sanitizeSlots(layout: Layout, value: unknown, images: Set<string>): Slo
 	})
 }
 
-/** A layer from untrusted data. Without a valid id, it gets `id`. */
+/** A layer from untrusted data. Without a valid id, it gets `id`; without a color, an empty one. */
 function sanitizeLayer(value: unknown, index: number, id: string, images: Set<string>): Layer {
 	const raw = (value ?? {}) as Record<string, unknown>
 	const layout = sanitizeLayout(raw.layout)
@@ -553,6 +578,10 @@ function sanitizeLayer(value: unknown, index: number, id: string, images: Set<st
 		visible: raw.visible !== false,
 		locked: raw.locked === true,
 		opacity: num(raw.opacity, 1, 0, 1),
+		color:
+			typeof raw.color === 'string' && /^#[0-9a-f]{6}$/i.test(raw.color)
+				? raw.color.toLowerCase()
+				: '',
 		layout,
 		slots: sanitizeSlots(layout, raw.slots, images)
 	}
@@ -602,6 +631,8 @@ export function sanitizeProject(value: unknown, id: string): Project {
 		layers = [sanitizeLayer({ name: 'Calque 1', ...legacy }, 0, id, seen)]
 	}
 	if (layers.length === 0) layers = [createLayer('Calque 1', defaultLayout(), id)]
+	// The layers without a color (older files) get the free colors, from the bottom up.
+	for (const layer of layers) if (!layer.color) layer.color = freeLayerColor(layers)
 
 	return {
 		version: 3,

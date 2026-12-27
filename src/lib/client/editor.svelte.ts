@@ -26,6 +26,7 @@ import {
 	defaultLayout,
 	defaultText,
 	emptySlot,
+	freeLayerColor,
 	type Format,
 	type Layer,
 	type Layout,
@@ -334,7 +335,7 @@ export class Editor {
 					}
 				: structuredClone($state.snapshot(kind.layout) as Layout)
 		const name = typeof kind === 'object' ? kind.name : this.freeLayerName()
-		this.insertLayer(createLayer(name, layout))
+		this.insertLayer(createLayer(name, layout, undefined, freeLayerColor(this.doc.layers)))
 	}
 
 	/** Inserts a layer over the active one, makes it active, and records one undo step. */
@@ -356,7 +357,12 @@ export class Editor {
 		}
 		const copy = structuredClone($state.snapshot(layer) as Layer)
 		this.activeLayerId = id
-		this.insertLayer({ ...copy, id: crypto.randomUUID(), name: `${layer.name} (copie)` })
+		this.insertLayer({
+			...copy,
+			id: crypto.randomUUID(),
+			name: `${layer.name} (copie)`,
+			color: freeLayerColor(this.doc.layers)
+		})
 	}
 
 	/** Deletes a layer (not the last one). Undo brings it back. */

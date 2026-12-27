@@ -120,10 +120,12 @@
 			<li
 				class={[
 					'relative flex items-center gap-1 rounded-md border px-1 py-1',
-					active ? 'border-sky-500 bg-sky-50' : 'border-neutral-200 hover:border-neutral-400',
+					!active && 'border-neutral-200 hover:border-neutral-400',
 					dragged === layer.id && 'opacity-50',
 					!layer.visible && 'text-neutral-400'
 				]}
+				style:border-color={active ? layer.color : null}
+				style:background-color={active ? `${layer.color}14` : null}
 				ondragover={(event) => {
 					if (!dragged) return
 					event.preventDefault()
@@ -173,6 +175,10 @@
 				>
 					{#if layer.visible}<Eye class="size-3.5" />{:else}<EyeOff class="size-3.5" />{/if}
 				</button>
+				<!-- The color of the layer: its lines on the composition. Out of the name: the name field
+				     takes the same place. The name and its field have a zero base width: a long name does
+				     not make the column wider (no layout shift). -->
+				<span class="size-2 shrink-0 rounded-full" style:background-color={layer.color}></span>
 				{#if renaming === layer.id}
 					<!-- Width 0 and the same height as the name: the row does not move (no layout shift). -->
 					<input
@@ -194,7 +200,7 @@
 				{:else}
 					<button
 						type="button"
-						class="min-w-0 flex-1 truncate py-0.5 text-left text-xs"
+						class="w-0 min-w-0 flex-1 truncate py-0.5 text-left text-xs"
 						aria-current={active}
 						title="{layer.name} (double-clic pour renommer)"
 						onclick={() => editor.setActiveLayer(layer.id)}

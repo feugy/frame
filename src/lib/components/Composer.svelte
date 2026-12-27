@@ -487,6 +487,8 @@
 		gesture?.moved ? 'cursor-grabbing' : 'cursor-grab'
 	]}
 	style:aspect-ratio="{size.width} / {size.height}"
+	style:--layer={layer.color}
+	style:--layer-soft="{layer.color}80"
 	bind:clientWidth={width}
 	{@attach wheel}
 	onpointerdown={onwrapperdown}
@@ -503,6 +505,13 @@
 	></canvas>
 
 	<div class="pointer-events-none absolute inset-0" style:transform={gridTransform}>
+		<!-- The active layer: a line of its color around its whole grid, inside the edge (the
+		     composition cuts what goes out of it). The selection lines take the same color. -->
+		<div
+			class="absolute inset-0 outline-solid outline-[color:var(--layer)]"
+			style:outline-width={screenPx(2)}
+			style:outline-offset={screenPx(-2)}
+		></div>
 		{#each rects as rect, index (index)}
 			{@const slot = slots[index]}
 			{@const isSelected = editor.selected === index}
@@ -522,7 +531,9 @@
 						: isSelected && slot.imageId
 							? 'cursor-grab'
 							: 'cursor-pointer',
-					isSelected ? 'outline-sky-500' : 'outline-transparent hover:outline-sky-300',
+					isSelected
+						? 'outline-[color:var(--layer)]'
+						: 'outline-transparent hover:outline-[color:var(--layer-soft)]',
 					target && 'outline-amber-500'
 				]}
 				style:outline-width={screenPx(isSelected || target ? 3 : 2)}
@@ -620,7 +631,7 @@
 						{#if canGrow}
 							<button
 								type="button"
-								class="flex size-7 items-center justify-center text-sky-700 hover:bg-sky-50"
+								class="flex size-7 items-center justify-center text-[color:var(--layer)] hover:bg-neutral-50"
 								aria-label={grow.label}
 								title={grow.label}
 								onclick={() => editor.resizeSide(index, side, 1)}
@@ -631,7 +642,7 @@
 						{#if canShrink}
 							<button
 								type="button"
-								class="flex size-7 items-center justify-center text-sky-700 hover:bg-sky-50"
+								class="flex size-7 items-center justify-center text-[color:var(--layer)] hover:bg-neutral-50"
 								aria-label={shrink.label}
 								title={shrink.label}
 								onclick={() => editor.resizeSide(index, side, -1)}
@@ -668,7 +679,7 @@
 						tabindex="0"
 						aria-multiline="true"
 						aria-label="Texte de la case {index + 1}"
-						class="pointer-events-auto max-w-full min-w-[1ch] cursor-text rounded-sm whitespace-pre-wrap outline-sky-500 outline-dashed [overflow-wrap:anywhere]"
+						class="pointer-events-auto max-w-full min-w-[1ch] cursor-text rounded-sm whitespace-pre-wrap outline-[color:var(--layer)] outline-dashed [overflow-wrap:anywhere]"
 						style:outline-width={screenPx(2)}
 						style:outline-offset={screenPx(4)}
 						style:font-family={FONTS[text.font].family}
