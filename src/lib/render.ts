@@ -244,6 +244,37 @@ function renderLayer(
 	ctx.restore()
 }
 
+/** Width of the drawing that finds the layer under a point. */
+const HIT_WIDTH = 270
+
+/**
+ * The top layer with a visible pixel at a point (x and y from 0 to 1 of the image), or null.
+ * Hidden, locked and fully transparent layers do not count. The empty areas of the active layer
+ * count: the editor shows them.
+ */
+export function layerAt(
+	project: Project,
+	images: ReadonlyMap<string, Drawable>,
+	point: { x: number; y: number },
+	activeLayer: string | null
+): string | null {
+	const size = canvasSize(project.format, HIT_WIDTH)
+	const canvas = new OffscreenCanvas(size.width, size.height)
+	const ctx = canvas.getContext('2d', { willReadFrequently: true })
+	if (!ctx) return null
+	const assets = new Map(project.images.map((image) => [image.id, image]))
+	const x = Math.min(size.width - 1, Math.max(0, Math.floor(point.x * size.width)))
+	const y = Math.min(size.height - 1, Math.max(0, Math.floor(point.y * size.height)))
+	for (const layer of [...project.layers].reverse()) {
+		if (!layer.visible || layer.locked || layer.opacity <= 0) continue
+		ctx.clearRect(0, 0, size.width, size.height)
+		const placeholders = layer.id === activeLayer
+		renderLayer(ctx, layer, project.format, assets, images, { width: HIT_WIDTH, placeholders })
+		if (ctx.getImageData(x, y, 1, 1).data[3] > 0) return layer.id
+	}
+	return null
+}
+
 /**
  * Renders the composition into a new canvas of the given width. With a background color, the
  * transparent parts show it (for JPEG, which has no transparency).

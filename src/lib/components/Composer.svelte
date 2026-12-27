@@ -8,8 +8,8 @@
 		LoaderCircle
 	} from '@lucide/svelte'
 	import type { Side } from '#lib/grid.ts'
-	import { areaRects, canvasSize, innerRect, type Rect } from '#lib/layout.ts'
-	import { renderComposition } from '#lib/render.ts'
+	import { areaAtPoint, areaRects, canvasSize, innerRect, type Rect } from '#lib/layout.ts'
+	import { layerAt, renderComposition } from '#lib/render.ts'
 	import { untrack } from 'svelte'
 	import { BASE_SIZE, FONTS, hasContent, type Project } from '#lib/project.ts'
 	import { DECORATION_THICKNESS, textBounds, textFont, UNDERLINE_OFFSET } from '#lib/text.ts'
@@ -209,6 +209,33 @@
 	/** The selected slot, when it has an image to move. */
 	const movable = (slot: number | null) => (slot !== null && slots[slot]?.imageId ? slot : null)
 
+	/** A locked or hidden active layer does not react to the gestures on the composition. */
+	const inert = $derived(layer.locked || !layer.visible)
+
+	/**
+	 * A click on the composition: the top layer with a visible pixel under the pointer becomes the
+	 * active layer, with its area under the pointer selected. Returns false when the click stays on
+	 * the active layer.
+	 */
+	function activateLayerAt(clientX: number, clientY: number) {
+		const box = canvas?.getBoundingClientRect()
+		if (!box?.width) return false
+		const point = { x: (clientX - box.left) / box.width, y: (clientY - box.top) / box.height }
+		const project = $state.snapshot(editor.doc) as Project
+		const hit = layerAt(project, editor.images, point, layer.id)
+		if (!hit || hit === layer.id) return false
+		editor.setActiveLayer(hit)
+		const target = editor.layer
+		const index = areaAtPoint(
+			target.layout,
+			doc.format,
+			point.x * size.width,
+			point.y * size.height
+		)
+		editor.selected = index >= 0 ? index : null
+		return true
+	}
+
 	function onwrapperdown(event: PointerEvent) {
 		if (event.button !== 0 || drag.active) return
 		const target = event.target as HTMLElement
@@ -216,7 +243,7 @@
 		if (target.closest('[data-side], [data-own-click], [contenteditable]')) return
 		;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-		if (pointers.size === 2 && gesture) {
+		if (pointers.size === 2 && gesture && !inert) {
 			const [a, b] = [...pointers.values()]
 			const slot = movable(gesture.slot)
 			const crop = slot === null ? null : slots[slot].crop
@@ -231,7 +258,7 @@
 			if (slot !== null) ghostSlot = slot
 			return
 		}
-		const slotElement = target.closest<HTMLElement>('[data-slot]')
+		const slotElement = inert ? null : target.closest<HTMLElement>('[data-slot]')
 		lastUnder = slotElement ? Number(slotElement.dataset.slot) : -1
 		gesture = {
 			slot: editor.selected,
@@ -268,8 +295,10 @@
 			if (Math.hypot(dx, dy) <= CLICK_DISTANCE) return
 			gesture.moved = true
 			previous = gesture.start
-			if (slot !== null) ghostSlot = slot
+			if (slot !== null && !inert) ghostSlot = slot
 		}
+		// A locked or hidden layer does not move (a drag on it does nothing, it is not a click).
+		if (inert) return
 		if (gesture.slot === null) {
 			const height = (width * size.height) / size.width
 			editor.setTransform({ x: gesture.origin.x + dx / width, y: gesture.origin.y + dy / height })
@@ -304,8 +333,10 @@
 			editor.commit()
 			return
 		}
-		// A click.
-		if (done.under < 0) editor.selected = null
+		// A click. On a visible part of another layer: this layer becomes active.
+		if (activateLayerAt(done.start.x, done.start.y)) return
+		if (inert) editor.selected = null
+		else if (done.under < 0) editor.selected = null
 		else if (done.onText) editor.startTextEdit(done.under)
 		// A second click on the selected slot clears the selection, except to end a text edition.
 		else if (editor.selected === done.under && done.editing !== done.under) editor.selected = null
@@ -321,6 +352,7 @@
 	}
 
 	function onwrapperdblclick() {
+		if (inert) return
 		const index = lastUnder
 		if (index < 0 || !slots[index]) return
 		const slot = slots[index]
@@ -337,6 +369,7 @@
 
 	function wheel(node: HTMLElement) {
 		const handler = (event: WheelEvent) => {
+			if (inert) return
 			const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
 			const factor = Math.exp(-delta * 0.0015)
 			const selected = editor.selected

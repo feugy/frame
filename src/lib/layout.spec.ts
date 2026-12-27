@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+	areaAtPoint,
 	areaRects,
 	canvasSize,
 	clampCrop,
@@ -85,6 +86,47 @@ describe('areaRects', () => {
 		const inner = innerRect(rect, layout(), 1080)
 		expect(inner.w).toBeCloseTo(rect.w - 20)
 		expect(inner.x).toBeCloseTo(rect.x + 10)
+	})
+})
+
+describe('areaAtPoint', () => {
+	it('finds the area under a point, and -1 out of the areas', () => {
+		const rects = areaRects(layout(), 'square')
+		const middle = (index: number) => [
+			rects[index].x + rects[index].w / 2,
+			rects[index].y + rects[index].h / 2
+		]
+		for (const index of [0, 1, 5]) {
+			expect(areaAtPoint(layout(), 'square', ...(middle(index) as [number, number]))).toBe(index)
+		}
+		// In the outer margin.
+		expect(areaAtPoint(layout(), 'square', 5, 5)).toBe(-1)
+	})
+
+	it('follows the global rotation, zoom and offset of the grid', () => {
+		// Turned by 180°: the top left area is at the bottom right of the image.
+		expect(areaAtPoint(layout({ rotation: 180 }), 'square', 1000, 1000)).toBe(0)
+		// Zoom 2 around the center: the point at 10 % of the image is at 30 % of the grid.
+		const zoomed = layout({
+			columns: 2,
+			rows: 2,
+			areas: singleAreas(2, 2),
+			padding: 0,
+			gap: 0,
+			zoom: 2
+		})
+		expect(areaAtPoint(zoomed, 'square', 300, 300)).toBe(0)
+		expect(areaAtPoint(zoomed, 'square', 600, 300)).toBe(1)
+		// Moved by half the image to the right: the left area is at the right.
+		const moved = layout({
+			columns: 2,
+			rows: 1,
+			areas: singleAreas(2, 1),
+			padding: 0,
+			gap: 0,
+			x: 0.5
+		})
+		expect(areaAtPoint(moved, 'square', 700, 540)).toBe(0)
 	})
 })
 

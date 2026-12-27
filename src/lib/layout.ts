@@ -91,6 +91,23 @@ export function gridTransform(layout: Layout, format: Format, width = BASE_SIZE)
 	}
 }
 
+/**
+ * Index of the area under a point of the image (base units, before the export scale), or -1.
+ * The point goes back through the global transform of the grid.
+ */
+export function areaAtPoint(layout: Layout, format: Format, x: number, y: number): number {
+	const grid = gridTransform(layout, format)
+	const dx = x - grid.centerX
+	const dy = y - grid.centerY
+	const cos = Math.cos(grid.angle)
+	const sin = Math.sin(grid.angle)
+	const gx = (dx * cos + dy * sin) / grid.zoom + grid.width / 2
+	const gy = (-dx * sin + dy * cos) / grid.zoom + grid.height / 2
+	return areaRects(layout, format).findIndex(
+		(rect) => gx >= rect.x && gx <= rect.x + rect.w && gy >= rect.y && gy <= rect.y + rect.h
+	)
+}
+
 export interface Placement {
 	/** Center of the image, relative to the frame origin. */
 	cx: number
