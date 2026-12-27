@@ -187,11 +187,12 @@
 					{#if layer.visible}<Eye class="size-3.5" />{:else}<EyeOff class="size-3.5" />{/if}
 				</button>
 				{#if renaming === layer.id}
+					<!-- Width 0 and the same height as the name: the row does not move (no layout shift). -->
 					<input
 						type="text"
 						aria-label="Nom du calque"
 						maxlength="60"
-						class="min-w-0 flex-1 rounded-sm border-0 bg-transparent p-0 text-xs text-neutral-800 outline-2 outline-offset-1 outline-sky-500 focus:ring-0"
+						class="w-0 min-w-0 flex-1 rounded-sm border-0 bg-transparent px-0 py-0.5 text-xs leading-4 text-neutral-800 outline-2 outline-offset-1 outline-sky-500 focus:ring-0"
 						bind:value={draft}
 						{@attach focusName}
 						onkeydown={(event) => {
