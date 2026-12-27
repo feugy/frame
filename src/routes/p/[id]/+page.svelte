@@ -233,7 +233,10 @@
 	<main
 		class="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:items-start"
 		onpointerdown={(event) => {
-			if (event.button !== 0 || (event.target as HTMLElement).closest('[data-composer], aside'))
+			if (
+				event.button !== 0 ||
+				(event.target as HTMLElement).closest('[data-composer], [data-selection], aside')
+			)
 				return
 			editor.selected = null
 		}}
