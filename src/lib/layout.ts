@@ -92,6 +92,51 @@ export function gridTransform(layout: Layout, format: Format, width = BASE_SIZE)
 }
 
 /**
+ * Outline of the visible part of a grid: the grid after its global transform, cut by the image
+ * edges. Points of the image, in base units (an empty list when the grid is out of the image).
+ */
+export function gridOutline(layout: Layout, format: Format): { x: number; y: number }[] {
+	const grid = gridTransform(layout, format)
+	const { width, height } = grid
+	const cos = Math.cos(grid.angle) * grid.zoom
+	const sin = Math.sin(grid.angle) * grid.zoom
+	let points = [
+		[-width / 2, -height / 2],
+		[width / 2, -height / 2],
+		[width / 2, height / 2],
+		[-width / 2, height / 2]
+	].map(([x, y]) => ({ x: grid.centerX + x * cos - y * sin, y: grid.centerY + x * sin + y * cos }))
+	// Cuts the polygon by each image edge (Sutherland-Hodgman): keeps the side where inside() holds.
+	const edges: [(p: { x: number; y: number }) => number, 'x' | 'y', number][] = [
+		[(p) => p.x, 'x', 0],
+		[(p) => width - p.x, 'x', width],
+		[(p) => p.y, 'y', 0],
+		[(p) => height - p.y, 'y', height]
+	]
+	for (const [inside, axis, value] of edges) {
+		const result: { x: number; y: number }[] = []
+		points.forEach((point, index) => {
+			const previous = points[(index + points.length - 1) % points.length]
+			const [a, b] = [inside(previous), inside(point)]
+			if (a >= 0 !== b >= 0) {
+				// The edge crosses the line: the crossing point.
+				const t = a / (a - b)
+				const cross = {
+					x: previous.x + (point.x - previous.x) * t,
+					y: previous.y + (point.y - previous.y) * t
+				}
+				cross[axis] = value
+				result.push(cross)
+			}
+			if (b >= 0) result.push(point)
+		})
+		points = result
+		if (points.length === 0) break
+	}
+	return points
+}
+
+/**
  * Index of the area under a point of the image (base units, before the export scale), or -1.
  * The point goes back through the global transform of the grid.
  */

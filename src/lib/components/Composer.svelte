@@ -8,7 +8,14 @@
 		LoaderCircle
 	} from '@lucide/svelte'
 	import type { Side } from '#lib/grid.ts'
-	import { areaAtPoint, areaRects, canvasSize, innerRect, type Rect } from '#lib/layout.ts'
+	import {
+		areaAtPoint,
+		areaRects,
+		canvasSize,
+		gridOutline,
+		innerRect,
+		type Rect
+	} from '#lib/layout.ts'
 	import { layerAt, renderComposition } from '#lib/render.ts'
 	import { untrack } from 'svelte'
 	import { BASE_SIZE, FONTS, hasContent, type Project } from '#lib/project.ts'
@@ -42,6 +49,14 @@
 	 * scales it, so it is divided by the zoom (the selection lines keep their width at any zoom).
 	 */
 	const screenPx = (pixels: number) => `${pixels / layout.zoom}px`
+
+	/** Outline of the visible part of the active layer, as SVG points (base units). */
+	const outlinePoints = $derived(
+		gridOutline(layout, doc.format)
+			.map((point) => `${point.x},${point.y}`)
+			.join(' ')
+	)
+	const id = $props.id()
 
 	/** Display pixels for one base unit. */
 	const scale = $derived(width / BASE_SIZE)
@@ -504,14 +519,28 @@
 		class="absolute inset-0 h-full w-full bg-[repeating-conic-gradient(#e5e5e5_0_25%,#ffffff_0_50%)] bg-size-[16px_16px]"
 	></canvas>
 
+	<!-- The active layer: a line of its color around its visible part (the grid cut by the image
+	     edges: a grid that covers the image has its line on the image edge). The line is cut by
+	     its own shape, so that its inner half shows (2 px). The selection lines take the same color. -->
+	{#if outlinePoints}
+		<svg
+			class="pointer-events-none absolute inset-0 size-full"
+			viewBox="0 0 {size.width} {size.height}"
+			preserveAspectRatio="none"
+			aria-hidden="true"
+		>
+			<clipPath id="layer-outline-{id}"><polygon points={outlinePoints} /></clipPath>
+			<polygon
+				points={outlinePoints}
+				fill="none"
+				stroke-width="4"
+				vector-effect="non-scaling-stroke"
+				clip-path="url(#layer-outline-{id})"
+				style:stroke="var(--layer)"
+			/>
+		</svg>
+	{/if}
 	<div class="pointer-events-none absolute inset-0" style:transform={gridTransform}>
-		<!-- The active layer: a line of its color around its whole grid, inside the edge (the
-		     composition cuts what goes out of it). The selection lines take the same color. -->
-		<div
-			class="absolute inset-0 outline-solid outline-[color:var(--layer)]"
-			style:outline-width={screenPx(2)}
-			style:outline-offset={screenPx(-2)}
-		></div>
 		{#each rects as rect, index (index)}
 			{@const slot = slots[index]}
 			{@const isSelected = editor.selected === index}

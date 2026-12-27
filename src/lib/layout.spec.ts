@@ -6,6 +6,7 @@ import {
 	clampCrop,
 	coverZoom,
 	fitZoom,
+	gridOutline,
 	innerRect,
 	minZoom,
 	containZoom,
@@ -129,6 +130,44 @@ describe('areaAtPoint', () => {
 			x: 0.5
 		})
 		expect(areaAtPoint(moved, 'square', 700, 540)).toBe(0)
+	})
+})
+
+describe('gridOutline', () => {
+	const round = (points: { x: number; y: number }[]) =>
+		points.map(({ x, y }) => [Math.round(x), Math.round(y)])
+
+	it('is the image edge for a grid of the image size, and the grid edge for a smaller grid', () => {
+		expect(round(gridOutline(layout(), 'square'))).toEqual([
+			[0, 0],
+			[1080, 0],
+			[1080, 1080],
+			[0, 1080]
+		])
+		expect(round(gridOutline(layout({ zoom: 0.5 }), 'portrait'))).toEqual([
+			[270, 338],
+			[810, 338],
+			[810, 1013],
+			[270, 1013]
+		])
+	})
+
+	it('is the image edge when the turned grid covers the image', () => {
+		const outline = gridOutline(layout({ zoom: 1.36, rotation: 7.4 }), 'square')
+		const xs = outline.map((point) => point.x)
+		const ys = outline.map((point) => point.y)
+		expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([
+			0, 1080, 0, 1080
+		])
+		// The cut keeps a point at each image corner, and nothing out of the image.
+		expect(outline.every(({ x, y }) => x >= 0 && x <= 1080 && y >= 0 && y <= 1080)).toBe(true)
+	})
+
+	it('cuts a turned grid that goes out of one side, and is empty out of the image', () => {
+		const outline = gridOutline(layout({ zoom: 0.5, rotation: 45, x: 0.4 }), 'square')
+		expect(Math.max(...outline.map((point) => point.x))).toBeCloseTo(1080)
+		expect(outline.length).toBeGreaterThan(4)
+		expect(gridOutline(layout({ zoom: 0.5, x: 1 }), 'square')).toEqual([])
 	})
 })
 
