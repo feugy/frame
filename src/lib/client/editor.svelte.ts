@@ -312,30 +312,27 @@ export class Editor {
 	}
 
 	/**
-	 * Adds a layer over the active one, and makes it active. "grid": a new grid on a transparent
-	 * background; "image": one area that takes the whole image, without margin nor border, for an
-	 * image over the other layers; a template: its grid.
+	 * Adds a layer over the active one, and makes it active. "image": one area that takes the whole
+	 * image, without margin nor border, on a transparent background, for an image over the other
+	 * layers; a template: its grid.
 	 */
-	addLayer(kind: 'grid' | 'image' | Template) {
+	addLayer(kind: 'image' | Template) {
 		if (this.doc.layers.length >= MAX_LAYERS) {
 			return this.notify('error', `Limite de ${MAX_LAYERS} calques par projet.`)
 		}
-		const transparent = '#ffffff00'
 		const layout: Layout =
-			kind === 'grid'
-				? { ...defaultLayout(), background: transparent }
-				: kind === 'image'
-					? {
-							...defaultLayout(),
-							columns: 1,
-							rows: 1,
-							areas: singleAreas(1, 1),
-							padding: 0,
-							gap: 0,
-							borderWidth: 0,
-							background: transparent
-						}
-					: structuredClone($state.snapshot(kind.layout) as Layout)
+			kind === 'image'
+				? {
+						...defaultLayout(),
+						columns: 1,
+						rows: 1,
+						areas: singleAreas(1, 1),
+						padding: 0,
+						gap: 0,
+						borderWidth: 0,
+						background: '#ffffff00'
+					}
+				: structuredClone($state.snapshot(kind.layout) as Layout)
 		const name = typeof kind === 'object' ? kind.name : this.freeLayerName()
 		this.insertLayer(createLayer(name, layout))
 	}

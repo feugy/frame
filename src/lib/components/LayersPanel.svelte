@@ -5,7 +5,6 @@
 		Copy,
 		Eye,
 		EyeOff,
-		Grid3x3,
 		GripVertical,
 		ImageIcon,
 		Layers,
@@ -75,18 +74,6 @@
 		>
 			{#snippet icon()}<Plus class="size-4" />{/snippet}
 			{#snippet children(close)}
-				<button
-					type="button"
-					role="menuitem"
-					class={MENU_ITEM}
-					disabled={layers.length >= MAX_LAYERS}
-					onclick={() => {
-						close()
-						editor.addLayer('grid')
-					}}
-				>
-					<Grid3x3 class="size-3.5 shrink-0" /> Grille vide
-				</button>
 				<button
 					type="button"
 					role="menuitem"
