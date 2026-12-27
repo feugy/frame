@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Copy, LayoutTemplate, Pencil, Save, Trash2 } from '@lucide/svelte'
+	import { Copy, LayoutTemplate, Pencil, Plus, Save, Trash2 } from '@lucide/svelte'
 	import type { Editor } from '#lib/client/editor.svelte.ts'
 	import type { Template } from '#lib/project.ts'
 	import CardMenu, { MENU_ITEM, MENU_ITEM_DANGER } from './CardMenu.svelte'
@@ -46,7 +46,18 @@
 		editor.applyTemplate(target)
 	}
 
-	/** Copies a template (the only way to make a new one), then lets the user name the copy. */
+	/** True while the grid of the active layer is in saving as a new template. */
+	let creating = $state(false)
+
+	/** Saves the grid of the active layer as a new template, then lets the user name it. */
+	async function create() {
+		creating = true
+		const template = await editor.saveLayout()
+		creating = false
+		if (template) startRename(template)
+	}
+
+	/** Copies a template, then lets the user name the copy. */
 	async function duplicate(template: Template) {
 		const copy = await editor.duplicateTemplate(template)
 		if (copy) startRename(copy)
@@ -81,6 +92,16 @@
 			Mises en page
 			<span class="font-normal text-neutral-500">{editor.templates.length}</span>
 		</h2>
+		<button
+			type="button"
+			class="flex size-7 shrink-0 items-center justify-center rounded-full text-neutral-500 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-40 disabled:hover:bg-transparent"
+			aria-label="Enregistrer la grille du calque comme nouvelle mise en page"
+			title="Enregistrer la grille du calque comme nouvelle mise en page"
+			disabled={creating}
+			onclick={create}
+		>
+			<Plus class="size-4" />
+		</button>
 	</div>
 
 	<!-- The list scrolls: the panel takes half of the column at most. -->
