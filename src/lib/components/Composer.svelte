@@ -53,13 +53,12 @@
 
 	/**
 	 * Line of the grid of the active layer, as SVG points (base units): 2 px wide, 2 px out of the
-	 * visible part of the grid, as for a slot. On the image edge, the line goes in the image (else
-	 * the composition would cut it): the grid is first cut by the image less 4 px.
+	 * visible part of the grid (the grid cut by the image edges), as for a slot.
 	 */
 	const outlinePoints = $derived.by(() => {
 		const pixel = scale ? 1 / scale : 0
 		if (!pixel) return ''
-		return growPolygon(gridOutline(layout, doc.format, 4 * pixel), 3 * pixel)
+		return growPolygon(gridOutline(layout, doc.format), 3 * pixel)
 			.map((point) => `${point.x},${point.y}`)
 			.join(' ')
 	})
@@ -501,36 +500,242 @@
 	}
 </script>
 
-<div
-	data-composer
-	class={[
-		'relative w-full touch-none overflow-hidden rounded-sm shadow-lg shadow-black/10 select-none',
-		gesture?.moved ? 'cursor-grabbing' : 'cursor-grab'
-	]}
-	style:aspect-ratio="{size.width} / {size.height}"
-	style:--layer={layer.color}
-	style:--layer-soft="{layer.color}80"
-	bind:clientWidth={width}
-	{@attach wheel}
-	onpointerdown={onwrapperdown}
-	onpointermove={onwrappermove}
-	onpointerup={onwrapperup}
-	onpointercancel={onwrappercancel}
-	ondblclick={onwrapperdblclick}
-	role="presentation"
->
-	<!-- A checkerboard under the canvas: it shows through the transparent parts. -->
-	<canvas
-		bind:this={canvas}
-		class="absolute inset-0 h-full w-full bg-[repeating-conic-gradient(#e5e5e5_0_25%,#ffffff_0_50%)] bg-size-[16px_16px]"
-	></canvas>
+<!-- The colors of the active layer, for its lines: in the composition and out of it. -->
+<div class="relative w-full" style:--layer={layer.color} style:--layer-soft="{layer.color}80">
+	<div
+		data-composer
+		class={[
+			'relative w-full touch-none overflow-hidden rounded-sm shadow-lg shadow-black/10 select-none',
+			gesture?.moved ? 'cursor-grabbing' : 'cursor-grab'
+		]}
+		style:aspect-ratio="{size.width} / {size.height}"
+		bind:clientWidth={width}
+		{@attach wheel}
+		onpointerdown={onwrapperdown}
+		onpointermove={onwrappermove}
+		onpointerup={onwrapperup}
+		onpointercancel={onwrappercancel}
+		ondblclick={onwrapperdblclick}
+		role="presentation"
+	>
+		<!-- A checkerboard under the canvas: it shows through the transparent parts. -->
+		<canvas
+			bind:this={canvas}
+			class="absolute inset-0 h-full w-full bg-[repeating-conic-gradient(#e5e5e5_0_25%,#ffffff_0_50%)] bg-size-[16px_16px]"
+		></canvas>
 
-	<!-- The grid of the active layer, when no slot is selected: a dashed line of the layer color
-	     around its visible part, 2 px out of it (on the image edge: in the image). A selected slot has a line of
-	     the layer color, and the grid has none. -->
+		<div class="pointer-events-none absolute inset-0" style:transform={gridTransform}>
+			{#each rects as rect, index (index)}
+				{@const slot = slots[index]}
+				{@const isSelected = editor.selected === index}
+				{@const target = drag.target === index || fileTarget === index}
+				<!-- The gestures are on the composer: a slot keeps the keyboard, the file drop and its text. -->
+				<div
+					data-slot={index}
+					role="button"
+					tabindex="0"
+					aria-label={hasContent(slot) ? `Case ${index + 1}` : `Case ${index + 1}, vide`}
+					aria-pressed={isSelected}
+					class={[
+						'pointer-events-auto absolute outline-solid transition-[outline-color]',
+						// A click selects the slot; the selected photo moves with a drag.
+						gesture?.moved
+							? 'cursor-grabbing'
+							: isSelected && slot.imageId
+								? 'cursor-grab'
+								: 'cursor-pointer',
+						isSelected
+							? 'outline-[color:var(--layer)]'
+							: 'outline-transparent hover:outline-[color:var(--layer-soft)]',
+						target && 'outline-amber-500'
+					]}
+					style:outline-width={screenPx(isSelected || target ? 3 : 2)}
+					style:outline-offset={screenPx(2)}
+					style:left={box(rect).left}
+					style:top={box(rect).top}
+					style:width={box(rect).width}
+					style:height={box(rect).height}
+					style:border-radius="{layout.radius * scale}px"
+					onkeydown={(event) => {
+						if (event.key === 'Enter' || event.key === ' ') {
+							event.preventDefault()
+							editor.selected = index
+						}
+					}}
+					ondragover={(event) => ondragover(event, index)}
+					ondragleave={() => (fileTarget = null)}
+					ondrop={(event) => ondrop(event, index)}
+				>
+					{#if textHits[index]}
+						{@const hit = textHits[index]}
+						<div
+							data-text-hit
+							class="absolute cursor-text"
+							title="Cliquer pour modifier le texte"
+							style:left={hit.left}
+							style:top={hit.top}
+							style:width={hit.width}
+							style:height={hit.height}
+						></div>
+					{/if}
+					{#if editor.isPending(index)}
+						<!-- An image for this slot is in upload. -->
+						<div
+							class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/60 text-xs text-neutral-600"
+							aria-live="polite"
+						>
+							<LoaderCircle class="size-6 animate-spin" />
+							Envoi…
+						</div>
+					{:else if !hasContent(slot)}
+						<!-- Empty area: a click selects it (for a color or a text), the icon adds a photo. -->
+						<div class="flex h-full w-full items-center justify-center">
+							<button
+								type="button"
+								data-own-click
+								class="rounded-full p-2 text-neutral-500 hover:bg-black/5 hover:text-neutral-800"
+								title="Ajouter une photo"
+								aria-label="Ajouter une photo dans la case {index + 1}"
+								onclick={() => onpick(index)}
+							>
+								<ImagePlus
+									class={rect.w * rect.h > 120_000 ? 'size-8' : 'size-6'}
+									strokeWidth={1.5}
+								/>
+							</button>
+						</div>
+					{/if}
+				</div>
+			{/each}
+			{#if selectedRect && editor.selected !== null}
+				{@const index = editor.selected}
+				{@const rect = selectedRect}
+				{#each SIDES as { side, at, out, grow, shrink, growFirst, vertical } (side)}
+					{@const canGrow = editor.canResizeSide(index, side, 1)}
+					{@const canShrink = editor.canResizeSide(index, side, -1)}
+					<!-- Point of the buttons on the edge: the middle of the pair, else the side of the
+				     one button (shrink in the area, grow out of it). -->
+					{@const shift = canGrow && canShrink ? 0 : canShrink ? 0.5 : -0.5}
+					{@const anchor = [50 + out[0] * shift * 100, 50 + out[1] * shift * 100]}
+					<!-- A pair sits on the middle of the selection line (out of the area). -->
+					{@const inset = canGrow && canShrink ? -SELECTION_LINE_MIDDLE : 0}
+					{#if canGrow || canShrink}
+						<div
+							data-side={side}
+							class={[
+								'pointer-events-auto absolute z-10 flex overflow-hidden rounded-full bg-white shadow-md ring-1 ring-black/10',
+								vertical
+									? growFirst
+										? 'flex-col'
+										: 'flex-col-reverse'
+									: growFirst
+										? 'flex-row'
+										: 'flex-row-reverse'
+							]}
+							style:left="calc({((rect.x + rect.w * at[0]) / size.width) * 100}% - {screenPx(
+								out[0] * inset
+							)})"
+							style:top="calc({((rect.y + rect.h * at[1]) / size.height) * 100}% - {screenPx(
+								out[1] * inset
+							)})"
+							style:transform-origin="{anchor[0]}% {anchor[1]}%"
+							style:transform="translate(-{anchor[0]}%, -{anchor[1]}%) scale({1 / layout.zoom})"
+						>
+							{#if canGrow}
+								<button
+									type="button"
+									class="flex size-7 items-center justify-center text-[color:var(--layer)] hover:bg-neutral-50"
+									aria-label={grow.label}
+									title={grow.label}
+									onclick={() => editor.resizeSide(index, side, 1)}
+								>
+									<grow.icon class="size-4" strokeWidth={2.5} />
+								</button>
+							{/if}
+							{#if canShrink}
+								<button
+									type="button"
+									class="flex size-7 items-center justify-center text-[color:var(--layer)] hover:bg-neutral-50"
+									aria-label={shrink.label}
+									title={shrink.label}
+									onclick={() => editor.resizeSide(index, side, -1)}
+								>
+									<shrink.icon class="size-4" strokeWidth={2.5} />
+								</button>
+							{/if}
+						</div>
+					{/if}
+				{/each}
+			{/if}
+			{#if editor.editingText !== null && rects[editor.editingText] && slots[editor.editingText]?.text}
+				{@const index = editor.editingText}
+				{@const text = slots[index].text!}
+				{@const frame = innerRect(rects[index], layout)}
+				{@const padding = Math.min(text.padding, frame.w / 2, frame.h / 2) * scale}
+				<!-- The text in edition, on its area: same font, size, color and place as on the canvas. -->
+				<div
+					class={[
+						'pointer-events-none absolute flex',
+						{ left: 'justify-start', center: 'justify-center', right: 'justify-end' }[text.anchor],
+						{ top: 'items-start', middle: 'items-center', bottom: 'items-end' }[text.valign]
+					]}
+					style:left={box(frame).left}
+					style:top={box(frame).top}
+					style:width={box(frame).width}
+					style:height={box(frame).height}
+					style:padding="{padding}px"
+				>
+					{#key index}
+						<div
+							contenteditable="plaintext-only"
+							role="textbox"
+							tabindex="0"
+							aria-multiline="true"
+							aria-label="Texte de la case {index + 1}"
+							class="pointer-events-auto max-w-full min-w-[1ch] cursor-text rounded-sm whitespace-pre-wrap outline-[color:var(--layer)] outline-dashed [overflow-wrap:anywhere]"
+							style:outline-width={screenPx(2)}
+							style:outline-offset={screenPx(4)}
+							style:font-family={FONTS[text.font].family}
+							style:font-weight={text.bold ? 700 : 400}
+							style:font-style={text.italic ? 'italic' : 'normal'}
+							style:text-decoration-line={[
+								text.underline && 'underline',
+								text.strike && 'line-through'
+							]
+								.filter(Boolean)
+								.join(' ') || 'none'}
+							style:text-decoration-thickness="{DECORATION_THICKNESS}em"
+							style:text-underline-offset="{UNDERLINE_OFFSET}em"
+							style:text-transform={text.uppercase ? 'uppercase' : 'none'}
+							style:font-size="{text.size * scale}px"
+							style:line-height={text.lineHeight}
+							style:letter-spacing="{text.letterSpacing * scale}px"
+							style:color={text.color}
+							style:text-align={text.align}
+							{@attach editable}
+							oninput={(event) =>
+								editor.setText(index, { content: typedText(event.currentTarget) })}
+							onblur={() => editor.endTextEdit()}
+							onpointerdown={(event) => event.stopPropagation()}
+							onkeydown={(event) => {
+								if (event.key === 'Escape') {
+									event.stopPropagation()
+									event.currentTarget.blur()
+								}
+							}}
+						></div>
+					{/key}
+				</div>
+			{/if}
+		</div>
+	</div>
+	<!-- The grid of the active layer, when no slot is selected: a dashed line of the layer color,
+	     2 px out of the visible part of the grid, as for a slot. Out of the composition (it does not
+	     cut it): on the image edge, the line is out of the image. A selected slot has a line of the
+	     layer color, and the grid has none. -->
 	{#if outlinePoints && editor.selected === null}
 		<svg
-			class="pointer-events-none absolute inset-0 size-full"
+			class="pointer-events-none absolute inset-0 size-full overflow-visible"
 			viewBox="0 0 {size.width} {size.height}"
 			preserveAspectRatio="none"
 			aria-hidden="true"
@@ -545,207 +750,4 @@
 			/>
 		</svg>
 	{/if}
-	<div class="pointer-events-none absolute inset-0" style:transform={gridTransform}>
-		{#each rects as rect, index (index)}
-			{@const slot = slots[index]}
-			{@const isSelected = editor.selected === index}
-			{@const target = drag.target === index || fileTarget === index}
-			<!-- The gestures are on the composer: a slot keeps the keyboard, the file drop and its text. -->
-			<div
-				data-slot={index}
-				role="button"
-				tabindex="0"
-				aria-label={hasContent(slot) ? `Case ${index + 1}` : `Case ${index + 1}, vide`}
-				aria-pressed={isSelected}
-				class={[
-					'pointer-events-auto absolute outline-solid transition-[outline-color]',
-					// A click selects the slot; the selected photo moves with a drag.
-					gesture?.moved
-						? 'cursor-grabbing'
-						: isSelected && slot.imageId
-							? 'cursor-grab'
-							: 'cursor-pointer',
-					isSelected
-						? 'outline-[color:var(--layer)]'
-						: 'outline-transparent hover:outline-[color:var(--layer-soft)]',
-					target && 'outline-amber-500'
-				]}
-				style:outline-width={screenPx(isSelected || target ? 3 : 2)}
-				style:outline-offset={screenPx(2)}
-				style:left={box(rect).left}
-				style:top={box(rect).top}
-				style:width={box(rect).width}
-				style:height={box(rect).height}
-				style:border-radius="{layout.radius * scale}px"
-				onkeydown={(event) => {
-					if (event.key === 'Enter' || event.key === ' ') {
-						event.preventDefault()
-						editor.selected = index
-					}
-				}}
-				ondragover={(event) => ondragover(event, index)}
-				ondragleave={() => (fileTarget = null)}
-				ondrop={(event) => ondrop(event, index)}
-			>
-				{#if textHits[index]}
-					{@const hit = textHits[index]}
-					<div
-						data-text-hit
-						class="absolute cursor-text"
-						title="Cliquer pour modifier le texte"
-						style:left={hit.left}
-						style:top={hit.top}
-						style:width={hit.width}
-						style:height={hit.height}
-					></div>
-				{/if}
-				{#if editor.isPending(index)}
-					<!-- An image for this slot is in upload. -->
-					<div
-						class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/60 text-xs text-neutral-600"
-						aria-live="polite"
-					>
-						<LoaderCircle class="size-6 animate-spin" />
-						Envoi…
-					</div>
-				{:else if !hasContent(slot)}
-					<!-- Empty area: a click selects it (for a color or a text), the icon adds a photo. -->
-					<div class="flex h-full w-full items-center justify-center">
-						<button
-							type="button"
-							data-own-click
-							class="rounded-full p-2 text-neutral-500 hover:bg-black/5 hover:text-neutral-800"
-							title="Ajouter une photo"
-							aria-label="Ajouter une photo dans la case {index + 1}"
-							onclick={() => onpick(index)}
-						>
-							<ImagePlus
-								class={rect.w * rect.h > 120_000 ? 'size-8' : 'size-6'}
-								strokeWidth={1.5}
-							/>
-						</button>
-					</div>
-				{/if}
-			</div>
-		{/each}
-		{#if selectedRect && editor.selected !== null}
-			{@const index = editor.selected}
-			{@const rect = selectedRect}
-			{#each SIDES as { side, at, out, grow, shrink, growFirst, vertical } (side)}
-				{@const canGrow = editor.canResizeSide(index, side, 1)}
-				{@const canShrink = editor.canResizeSide(index, side, -1)}
-				<!-- Point of the buttons on the edge: the middle of the pair, else the side of the
-				     one button (shrink in the area, grow out of it). -->
-				{@const shift = canGrow && canShrink ? 0 : canShrink ? 0.5 : -0.5}
-				{@const anchor = [50 + out[0] * shift * 100, 50 + out[1] * shift * 100]}
-				<!-- A pair sits on the middle of the selection line (out of the area). -->
-				{@const inset = canGrow && canShrink ? -SELECTION_LINE_MIDDLE : 0}
-				{#if canGrow || canShrink}
-					<div
-						data-side={side}
-						class={[
-							'pointer-events-auto absolute z-10 flex overflow-hidden rounded-full bg-white shadow-md ring-1 ring-black/10',
-							vertical
-								? growFirst
-									? 'flex-col'
-									: 'flex-col-reverse'
-								: growFirst
-									? 'flex-row'
-									: 'flex-row-reverse'
-						]}
-						style:left="calc({((rect.x + rect.w * at[0]) / size.width) * 100}% - {screenPx(
-							out[0] * inset
-						)})"
-						style:top="calc({((rect.y + rect.h * at[1]) / size.height) * 100}% - {screenPx(
-							out[1] * inset
-						)})"
-						style:transform-origin="{anchor[0]}% {anchor[1]}%"
-						style:transform="translate(-{anchor[0]}%, -{anchor[1]}%) scale({1 / layout.zoom})"
-					>
-						{#if canGrow}
-							<button
-								type="button"
-								class="flex size-7 items-center justify-center text-[color:var(--layer)] hover:bg-neutral-50"
-								aria-label={grow.label}
-								title={grow.label}
-								onclick={() => editor.resizeSide(index, side, 1)}
-							>
-								<grow.icon class="size-4" strokeWidth={2.5} />
-							</button>
-						{/if}
-						{#if canShrink}
-							<button
-								type="button"
-								class="flex size-7 items-center justify-center text-[color:var(--layer)] hover:bg-neutral-50"
-								aria-label={shrink.label}
-								title={shrink.label}
-								onclick={() => editor.resizeSide(index, side, -1)}
-							>
-								<shrink.icon class="size-4" strokeWidth={2.5} />
-							</button>
-						{/if}
-					</div>
-				{/if}
-			{/each}
-		{/if}
-		{#if editor.editingText !== null && rects[editor.editingText] && slots[editor.editingText]?.text}
-			{@const index = editor.editingText}
-			{@const text = slots[index].text!}
-			{@const frame = innerRect(rects[index], layout)}
-			{@const padding = Math.min(text.padding, frame.w / 2, frame.h / 2) * scale}
-			<!-- The text in edition, on its area: same font, size, color and place as on the canvas. -->
-			<div
-				class={[
-					'pointer-events-none absolute flex',
-					{ left: 'justify-start', center: 'justify-center', right: 'justify-end' }[text.anchor],
-					{ top: 'items-start', middle: 'items-center', bottom: 'items-end' }[text.valign]
-				]}
-				style:left={box(frame).left}
-				style:top={box(frame).top}
-				style:width={box(frame).width}
-				style:height={box(frame).height}
-				style:padding="{padding}px"
-			>
-				{#key index}
-					<div
-						contenteditable="plaintext-only"
-						role="textbox"
-						tabindex="0"
-						aria-multiline="true"
-						aria-label="Texte de la case {index + 1}"
-						class="pointer-events-auto max-w-full min-w-[1ch] cursor-text rounded-sm whitespace-pre-wrap outline-[color:var(--layer)] outline-dashed [overflow-wrap:anywhere]"
-						style:outline-width={screenPx(2)}
-						style:outline-offset={screenPx(4)}
-						style:font-family={FONTS[text.font].family}
-						style:font-weight={text.bold ? 700 : 400}
-						style:font-style={text.italic ? 'italic' : 'normal'}
-						style:text-decoration-line={[
-							text.underline && 'underline',
-							text.strike && 'line-through'
-						]
-							.filter(Boolean)
-							.join(' ') || 'none'}
-						style:text-decoration-thickness="{DECORATION_THICKNESS}em"
-						style:text-underline-offset="{UNDERLINE_OFFSET}em"
-						style:text-transform={text.uppercase ? 'uppercase' : 'none'}
-						style:font-size="{text.size * scale}px"
-						style:line-height={text.lineHeight}
-						style:letter-spacing="{text.letterSpacing * scale}px"
-						style:color={text.color}
-						style:text-align={text.align}
-						{@attach editable}
-						oninput={(event) => editor.setText(index, { content: typedText(event.currentTarget) })}
-						onblur={() => editor.endTextEdit()}
-						onpointerdown={(event) => event.stopPropagation()}
-						onkeydown={(event) => {
-							if (event.key === 'Escape') {
-								event.stopPropagation()
-								event.currentTarget.blur()
-							}
-						}}
-					></div>
-				{/key}
-			</div>
-		{/if}
-	</div>
 </div>

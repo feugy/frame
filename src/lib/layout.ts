@@ -95,10 +95,9 @@ export type Point = { x: number; y: number }
 
 /**
  * Outline of the visible part of a grid: the grid after its global transform, cut by the image
- * edges, moved in by `inset`. Points of the image, in base units (an empty list when the grid is
- * out of the image).
+ * edges. Points of the image, in base units (an empty list when the grid is out of the image).
  */
-export function gridOutline(layout: Layout, format: Format, inset = 0): Point[] {
+export function gridOutline(layout: Layout, format: Format): Point[] {
 	const grid = gridTransform(layout, format)
 	const { width, height } = grid
 	const cos = Math.cos(grid.angle) * grid.zoom
@@ -111,10 +110,10 @@ export function gridOutline(layout: Layout, format: Format, inset = 0): Point[] 
 	].map(([x, y]) => ({ x: grid.centerX + x * cos - y * sin, y: grid.centerY + x * sin + y * cos }))
 	// Cuts the polygon by each image edge (Sutherland-Hodgman): keeps the side where inside() holds.
 	const edges: [(p: Point) => number, 'x' | 'y', number][] = [
-		[(p) => p.x - inset, 'x', inset],
-		[(p) => width - inset - p.x, 'x', width - inset],
-		[(p) => p.y - inset, 'y', inset],
-		[(p) => height - inset - p.y, 'y', height - inset]
+		[(p) => p.x, 'x', 0],
+		[(p) => width - p.x, 'x', width],
+		[(p) => p.y, 'y', 0],
+		[(p) => height - p.y, 'y', height]
 	]
 	for (const [inside, axis, value] of edges) {
 		const result: Point[] = []
