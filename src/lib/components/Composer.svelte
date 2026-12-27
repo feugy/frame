@@ -13,6 +13,7 @@
 		areaRects,
 		canvasSize,
 		gridOutline,
+		growPolygon,
 		innerRect,
 		type Rect
 	} from '#lib/layout.ts'
@@ -50,13 +51,18 @@
 	 */
 	const screenPx = (pixels: number) => `${pixels / layout.zoom}px`
 
-	/** Outline of the visible part of the active layer, as SVG points (base units). */
-	const outlinePoints = $derived(
-		gridOutline(layout, doc.format)
+	/**
+	 * Line of the grid of the active layer, as SVG points (base units): 2 px wide, 2 px out of the
+	 * visible part of the grid, as for a slot. On the image edge, the line goes in the image (else
+	 * the composition would cut it): the grid is first cut by the image less 4 px.
+	 */
+	const outlinePoints = $derived.by(() => {
+		const pixel = scale ? 1 / scale : 0
+		if (!pixel) return ''
+		return growPolygon(gridOutline(layout, doc.format, 4 * pixel), 3 * pixel)
 			.map((point) => `${point.x},${point.y}`)
 			.join(' ')
-	)
-	const id = $props.id()
+	})
 
 	/** Display pixels for one base unit. */
 	const scale = $derived(width / BASE_SIZE)
@@ -519,23 +525,21 @@
 		class="absolute inset-0 h-full w-full bg-[repeating-conic-gradient(#e5e5e5_0_25%,#ffffff_0_50%)] bg-size-[16px_16px]"
 	></canvas>
 
-	<!-- The active layer: a line of its color around its visible part (the grid cut by the image
-	     edges: a grid that covers the image has its line on the image edge). The line is cut by
-	     its own shape, so that its inner half shows (2 px). The selection lines take the same color. -->
-	{#if outlinePoints}
+	<!-- The grid of the active layer, when no slot is selected: a line of the layer color around its
+	     visible part, 2 px out of it (on the image edge: in the image). A selected slot has a line of
+	     the layer color, and the grid has none. -->
+	{#if outlinePoints && editor.selected === null}
 		<svg
 			class="pointer-events-none absolute inset-0 size-full"
 			viewBox="0 0 {size.width} {size.height}"
 			preserveAspectRatio="none"
 			aria-hidden="true"
 		>
-			<clipPath id="layer-outline-{id}"><polygon points={outlinePoints} /></clipPath>
 			<polygon
 				points={outlinePoints}
 				fill="none"
-				stroke-width="4"
+				stroke-width="2"
 				vector-effect="non-scaling-stroke"
-				clip-path="url(#layer-outline-{id})"
 				style:stroke="var(--layer)"
 			/>
 		</svg>

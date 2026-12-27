@@ -91,11 +91,14 @@ export function gridTransform(layout: Layout, format: Format, width = BASE_SIZE)
 	}
 }
 
+export type Point = { x: number; y: number }
+
 /**
  * Outline of the visible part of a grid: the grid after its global transform, cut by the image
- * edges. Points of the image, in base units (an empty list when the grid is out of the image).
+ * edges, moved in by `inset`. Points of the image, in base units (an empty list when the grid is
+ * out of the image).
  */
-export function gridOutline(layout: Layout, format: Format): { x: number; y: number }[] {
+export function gridOutline(layout: Layout, format: Format, inset = 0): Point[] {
 	const grid = gridTransform(layout, format)
 	const { width, height } = grid
 	const cos = Math.cos(grid.angle) * grid.zoom
@@ -107,14 +110,14 @@ export function gridOutline(layout: Layout, format: Format): { x: number; y: num
 		[-width / 2, height / 2]
 	].map(([x, y]) => ({ x: grid.centerX + x * cos - y * sin, y: grid.centerY + x * sin + y * cos }))
 	// Cuts the polygon by each image edge (Sutherland-Hodgman): keeps the side where inside() holds.
-	const edges: [(p: { x: number; y: number }) => number, 'x' | 'y', number][] = [
-		[(p) => p.x, 'x', 0],
-		[(p) => width - p.x, 'x', width],
-		[(p) => p.y, 'y', 0],
-		[(p) => height - p.y, 'y', height]
+	const edges: [(p: Point) => number, 'x' | 'y', number][] = [
+		[(p) => p.x - inset, 'x', inset],
+		[(p) => width - inset - p.x, 'x', width - inset],
+		[(p) => p.y - inset, 'y', inset],
+		[(p) => height - inset - p.y, 'y', height - inset]
 	]
 	for (const [inside, axis, value] of edges) {
-		const result: { x: number; y: number }[] = []
+		const result: Point[] = []
 		points.forEach((point, index) => {
 			const previous = points[(index + points.length - 1) % points.length]
 			const [a, b] = [inside(previous), inside(point)]
@@ -134,6 +137,50 @@ export function gridOutline(layout: Layout, format: Format): { x: number; y: num
 		if (points.length === 0) break
 	}
 	return points
+}
+
+/**
+ * A convex polygon moved out by `distance` (each side moves out, parallel to itself).
+ * The points that are too close and the sides in line go first: they have no clear direction.
+ */
+export function growPolygon(points: Point[], distance: number): Point[] {
+	const EPSILON = 1e-6
+	let clean = points.filter(
+		(point, index) =>
+			Math.hypot(
+				point.x - points[(index + 1) % points.length].x,
+				point.y - points[(index + 1) % points.length].y
+			) > EPSILON
+	)
+	clean = clean.filter((point, index) => {
+		const previous = clean[(index + clean.length - 1) % clean.length]
+		const next = clean[(index + 1) % clean.length]
+		const cross =
+			(point.x - previous.x) * (next.y - point.y) - (point.y - previous.y) * (next.x - point.x)
+		return Math.abs(cross) > EPSILON
+	})
+	if (clean.length < 3) return clean
+	// Signed area: the sign gives the turn direction, so the out side of each side.
+	const area = clean.reduce((sum, point, index) => {
+		const next = clean[(index + 1) % clean.length]
+		return sum + point.x * next.y - next.x * point.y
+	}, 0)
+	const turn = area > 0 ? 1 : -1
+	// Each side, moved out: a point and a direction.
+	const sides = clean.map((point, index) => {
+		const next = clean[(index + 1) % clean.length]
+		const length = Math.hypot(next.x - point.x, next.y - point.y)
+		const dx = (next.x - point.x) / length
+		const dy = (next.y - point.y) / length
+		return { x: point.x + dy * distance * turn, y: point.y - dx * distance * turn, dx, dy }
+	})
+	// Each corner: the crossing of the two moved sides.
+	return sides.map((side, index) => {
+		const previous = sides[(index + sides.length - 1) % sides.length]
+		const cross = previous.dx * side.dy - previous.dy * side.dx
+		const t = ((side.x - previous.x) * side.dy - (side.y - previous.y) * side.dx) / cross
+		return { x: previous.x + previous.dx * t, y: previous.y + previous.dy * t }
+	})
 }
 
 /**

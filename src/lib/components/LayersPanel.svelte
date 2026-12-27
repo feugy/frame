@@ -175,10 +175,8 @@
 				>
 					{#if layer.visible}<Eye class="size-3.5" />{:else}<EyeOff class="size-3.5" />{/if}
 				</button>
-				<!-- The color of the layer: its lines on the composition. Out of the name: the name field
-				     takes the same place. The name and its field have a zero base width: a long name does
-				     not make the column wider (no layout shift). -->
-				<span class="size-2 shrink-0 rounded-full" style:background-color={layer.color}></span>
+				<!-- The name and its field have a zero base width: a long name does not make the column
+				     wider (no layout shift). -->
 				{#if renaming === layer.id}
 					<!-- Width 0 and the same height as the name: the row does not move (no layout shift). -->
 					<input

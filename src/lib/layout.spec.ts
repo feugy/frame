@@ -7,6 +7,7 @@ import {
 	coverZoom,
 	fitZoom,
 	gridOutline,
+	growPolygon,
 	innerRect,
 	minZoom,
 	containZoom,
@@ -168,6 +169,49 @@ describe('gridOutline', () => {
 		expect(Math.max(...outline.map((point) => point.x))).toBeCloseTo(1080)
 		expect(outline.length).toBeGreaterThan(4)
 		expect(gridOutline(layout({ zoom: 0.5, x: 1 }), 'square')).toEqual([])
+	})
+})
+
+describe('growPolygon', () => {
+	const round = (points: { x: number; y: number }[]) =>
+		points.map(({ x, y }) => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000])
+
+	it('moves each side of a square out, in both turn directions', () => {
+		const square = [
+			{ x: 0, y: 0 },
+			{ x: 10, y: 0 },
+			{ x: 10, y: 10 },
+			{ x: 0, y: 10 }
+		]
+		expect(round(growPolygon(square, 2))).toEqual([
+			[-2, -2],
+			[12, -2],
+			[12, 12],
+			[-2, 12]
+		])
+		expect(round(growPolygon([...square].reverse(), 2))).toEqual([
+			[-2, 12],
+			[12, 12],
+			[12, -2],
+			[-2, -2]
+		])
+	})
+
+	it('skips the double points and the points in line, and keeps a turned square a square', () => {
+		const points = [
+			{ x: 0, y: 0 },
+			{ x: 0, y: 0 },
+			{ x: 5, y: 0 },
+			{ x: 10, y: 0 },
+			{ x: 10, y: 10 },
+			{ x: 0, y: 10 }
+		]
+		expect(growPolygon(points, 1)).toHaveLength(4)
+		const turned = gridOutline(layout({ zoom: 0.5, rotation: 30 }), 'square')
+		const grown = growPolygon(turned, 10)
+		// The distance between the sides grows by 2 x 10.
+		const side = (p: { x: number; y: number }[]) => Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y)
+		expect(side(grown)).toBeCloseTo(side(turned) + 20)
 	})
 })
 
