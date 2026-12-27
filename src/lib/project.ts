@@ -136,9 +136,8 @@ export interface Area {
 	rows: number
 }
 
-/** Everything that a template contains. */
+/** A grid: everything that a template contains. The format is the one of the project. */
 export interface Layout {
-	format: Format
 	columns: number
 	rows: number
 	/** Rectangles that cover the grid without overlap, in reading order of their first cell. */
@@ -159,15 +158,32 @@ export interface Layout {
 	y: number
 }
 
+/** A grid with its content. The layers of a project are drawn from the first one (bottom) up. */
+export interface Layer {
+	id: string
+	name: string
+	visible: boolean
+	/** A locked layer does not react to the clicks on the canvas. */
+	locked: boolean
+	/** 0 to 1, for the whole layer. */
+	opacity: number
+	layout: Layout
+	/** slots[i] goes in layout.areas[i]. */
+	slots: Slot[]
+}
+
+export const MAX_LAYERS = 20
+
 export interface Project {
-	version: 2
+	version: 3
 	id: string
 	name: string
 	createdAt: string
 	updatedAt: string
-	layout: Layout
-	/** slots[i] goes in layout.areas[i]. */
-	slots: Slot[]
+	/** Format of the image, for all the layers. */
+	format: Format
+	/** From the bottom to the top. One layer at least. */
+	layers: Layer[]
 	images: ImageAsset[]
 }
 
@@ -240,7 +256,7 @@ export function areasWithBig(
 	])
 }
 
-const baseLayout = (): Omit<Layout, 'format' | 'columns' | 'rows' | 'areas'> => ({
+const baseLayout = (): Omit<Layout, 'columns' | 'rows' | 'areas'> => ({
 	padding: 24,
 	gap: 16,
 	borderWidth: 8,
@@ -256,7 +272,6 @@ const baseLayout = (): Omit<Layout, 'format' | 'columns' | 'rows' | 'areas'> => 
 /** True when two layouts give the same image. */
 export function sameLayout(a: Layout, b: Layout): boolean {
 	const keys = [
-		'format',
 		'columns',
 		'rows',
 		'padding',
@@ -286,7 +301,6 @@ export function sameLayout(a: Layout, b: Layout): boolean {
 /** Layout of a new project: a 3 x 3 grid with one large area. */
 export const defaultLayout = (): Layout => ({
 	...baseLayout(),
-	format: 'square',
 	columns: 3,
 	rows: 3,
 	areas: areasWithBig(3, 3)
@@ -307,27 +321,43 @@ export const STARTER_TEMPLATES: readonly Template[] = [
 		id: '5b7c1f0e-2a3d-4e6f-8a9b-0c1d2e3f4a02',
 		name: 'Portrait 3 × 4',
 		updatedAt: '2026-12-20T00:00:00.000Z',
-		layout: { ...baseLayout(), format: 'portrait', columns: 3, rows: 4, areas: areasWithBig(3, 4) }
+		layout: { ...baseLayout(), columns: 3, rows: 4, areas: areasWithBig(3, 4) }
 	},
 	{
 		id: '5b7c1f0e-2a3d-4e6f-8a9b-0c1d2e3f4a03',
 		name: 'Carré 2 × 2',
 		updatedAt: '2026-12-20T00:00:00.000Z',
-		layout: { ...baseLayout(), format: 'square', columns: 2, rows: 2, areas: singleAreas(2, 2) }
+		layout: { ...baseLayout(), columns: 2, rows: 2, areas: singleAreas(2, 2) }
 	}
 ]
 
+/** A new layer: visible, not locked, opaque, with empty areas. */
+export function createLayer(
+	name: string,
+	layout: Layout = defaultLayout(),
+	id: string = crypto.randomUUID()
+): Layer {
+	return {
+		id,
+		name,
+		visible: true,
+		locked: false,
+		opacity: 1,
+		layout,
+		slots: layout.areas.map(emptySlot)
+	}
+}
+
 export function createProject(id: string, name = 'Sans titre'): Project {
 	const now = new Date().toISOString()
-	const layout = defaultLayout()
 	return {
-		version: 2,
+		version: 3,
 		id,
 		name,
 		createdAt: now,
 		updatedAt: now,
-		layout,
-		slots: layout.areas.map(emptySlot),
+		format: 'square',
+		layers: [createLayer('Calque 1')],
 		images: []
 	}
 }
@@ -452,7 +482,6 @@ export function sanitizeLayout(value: unknown, fallback: Layout = defaultLayout(
 	const rows = int(raw.rows, fallback.rows, 1, MAX_GRID)
 	const limits = LAYOUT_LIMITS
 	return {
-		format: raw.format === 'portrait' || raw.format === 'square' ? raw.format : fallback.format,
 		columns,
 		rows,
 		areas: sanitizeAreas(raw.areas ?? fallback.areas, columns, rows),
@@ -485,21 +514,58 @@ function legacyLayout(raw: Record<string, unknown>): { layout: Layout; slots: un
 	const big = { col, row, cols: 2, rows: 2 }
 	const areas = areasWithBig(3, 3, big)
 	const style = (raw.style ?? {}) as Record<string, unknown>
-	const layout = sanitizeLayout({ ...style, format: 'square', columns: 3, rows: 3, areas })
+	const layout = sanitizeLayout({ ...style, columns: 3, rows: 3, areas })
 	const oldSlots = Array.isArray(raw.slots) ? raw.slots : []
 	const small = oldSlots.slice(1)
 	const slots = layout.areas.map((area) => (area.cols === 2 ? oldSlots[0] : small.shift()))
 	return { layout, slots }
 }
 
-/** Validates untrusted project data. Throws when the data is not usable. */
+const isFormat = (value: unknown): value is Format => value === 'square' || value === 'portrait'
+
+/** The slots of a layout. `images` has the ids of the project images. */
+function sanitizeSlots(layout: Layout, value: unknown, images: Set<string>): Slot[] {
+	const rawSlots = Array.isArray(value) ? value : []
+	// The same image can be in several slots, each with its own crop.
+	return layout.areas.map((_, index) => {
+		const slot = (rawSlots[index] ?? {}) as Record<string, unknown>
+		const imageId = isId(slot.imageId) && images.has(slot.imageId) ? slot.imageId : null
+		const result: Slot = { imageId, crop: imageId ? sanitizeCrop(slot.crop) : defaultCrop() }
+		// Optional parts: only when they are set, so that the old files stay the same.
+		// A transparent color is no color.
+		if (typeof slot.fill === 'string' && COLOR.test(slot.fill) && !isTransparent(slot.fill)) {
+			result.fill = slot.fill.toLowerCase()
+		}
+		const text = sanitizeText(slot.text)
+		if (text) result.text = text
+		return result
+	})
+}
+
+/** A layer from untrusted data. Without a valid id, it gets `id`. */
+function sanitizeLayer(value: unknown, index: number, id: string, images: Set<string>): Layer {
+	const raw = (value ?? {}) as Record<string, unknown>
+	const layout = sanitizeLayout(raw.layout)
+	return {
+		id: isId(raw.id) ? raw.id : id,
+		name: str(raw.name, '', 60).trim() || `Calque ${index + 1}`,
+		visible: raw.visible !== false,
+		locked: raw.locked === true,
+		opacity: num(raw.opacity, 1, 0, 1),
+		layout,
+		slots: sanitizeSlots(layout, raw.slots, images)
+	}
+}
+
+/**
+ * Validates untrusted project data. Throws when the data is not usable.
+ * Version 2 (one grid, with the format in the grid) and version 1 (a fixed 3x3 grid) become one
+ * layer, with the project id as layer id: the id stays the same until the next save.
+ */
 export function sanitizeProject(value: unknown, id: string): Project {
 	if (!value || typeof value !== 'object') throw new Error('Invalid project')
 	const raw = value as Record<string, unknown>
 	const base = createProject(id)
-	const legacy = raw.version === 2 ? null : legacyLayout(raw)
-	const layout = legacy ? legacy.layout : sanitizeLayout(raw.layout)
-	const rawSlots = legacy ? legacy.slots : Array.isArray(raw.slots) ? raw.slots : []
 
 	const seen = new Set<string>()
 	const images: ImageAsset[] = []
@@ -512,28 +578,38 @@ export function sanitizeProject(value: unknown, id: string): Project {
 		seen.add(image.id)
 		images.push({ id: image.id, key: image.key, name: str(image.name, '', 200), width, height })
 	}
-	// The same image can be in several slots, each with its own crop.
-	const slots: Slot[] = layout.areas.map((_, index) => {
-		const slot = (rawSlots[index] ?? {}) as Record<string, unknown>
-		const imageId = isId(slot.imageId) && seen.has(slot.imageId) ? slot.imageId : null
-		const result: Slot = { imageId, crop: imageId ? sanitizeCrop(slot.crop) : defaultCrop() }
-		// Optional parts: only when they are set, so that the old files stay the same.
-		// A transparent color is no color.
-		if (typeof slot.fill === 'string' && COLOR.test(slot.fill) && !isTransparent(slot.fill)) {
-			result.fill = slot.fill.toLowerCase()
-		}
-		const text = sanitizeText(slot.text)
-		if (text) result.text = text
-		return result
-	})
+
+	let format: Format = 'square'
+	let layers: Layer[] = []
+	if (raw.version === 3) {
+		if (isFormat(raw.format)) format = raw.format
+		const ids = new Set<string>()
+		const rawLayers = Array.isArray(raw.layers) ? raw.layers.slice(0, MAX_LAYERS) : []
+		layers = rawLayers.map((item, index) => {
+			const layer = sanitizeLayer(item, index, crypto.randomUUID(), seen)
+			// Two layers with the same id: the second one gets a new id.
+			if (ids.has(layer.id)) layer.id = crypto.randomUUID()
+			ids.add(layer.id)
+			return layer
+		})
+	} else if (raw.version === 2) {
+		const layout = (raw.layout ?? {}) as Record<string, unknown>
+		if (isFormat(layout.format)) format = layout.format
+		layers = [sanitizeLayer({ name: 'Calque 1', layout, slots: raw.slots }, 0, id, seen)]
+	} else {
+		const legacy = legacyLayout(raw)
+		layers = [sanitizeLayer({ name: 'Calque 1', ...legacy }, 0, id, seen)]
+	}
+	if (layers.length === 0) layers = [createLayer('Calque 1', defaultLayout(), id)]
+
 	return {
-		version: 2,
+		version: 3,
 		id,
 		name: str(raw.name, base.name, 120).trim() || base.name,
 		createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : base.createdAt,
 		updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : base.updatedAt,
-		layout,
-		slots,
+		format,
+		layers,
 		images
 	}
 }

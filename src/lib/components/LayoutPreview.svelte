@@ -1,17 +1,18 @@
 <script lang="ts">
 	import { areaRects, canvasSize } from '#lib/layout.ts'
-	import type { Layout } from '#lib/project.ts'
+	import type { Format, Layout } from '#lib/project.ts'
 
-	/** Small drawing of a layout: the areas, with the global rotation and zoom. */
-	let { layout }: { layout: Layout } = $props()
+	/** Small drawing of a layout in a format: the areas, with the global rotation and zoom. */
+	let { layout, format }: { layout: Layout; format: Format } = $props()
 
 	const id = $props.id()
 	const width = 100
-	const height = $derived(canvasSize(layout, width).height)
+	const height = $derived(canvasSize(format, width).height)
 	// Larger margins than in the real layout, so that the areas stay visible at this size.
 	const rects = $derived(
 		areaRects(
 			{ ...layout, padding: Math.max(layout.padding, 60), gap: Math.max(layout.gap, 50) },
+			format,
 			width
 		)
 	)

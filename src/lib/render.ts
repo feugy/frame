@@ -1,6 +1,15 @@
 import { isTransparent } from './color'
 import { areaRects, canvasSize, gridTransform, innerRect, placement, type Rect } from './layout'
-import { BASE_SIZE, hasContent, type Project, type Slot, type SlotText } from './project'
+import {
+	BASE_SIZE,
+	type Format,
+	hasContent,
+	type ImageAsset,
+	type Layer,
+	type Project,
+	type Slot,
+	type SlotText
+} from './project'
 import { DECORATION_THICKNESS, layoutText, textFont, UNDERLINE_OFFSET } from './text'
 
 export type Drawable = HTMLImageElement | ImageBitmap | HTMLCanvasElement
@@ -8,14 +17,14 @@ export type Drawable = HTMLImageElement | ImageBitmap | HTMLCanvasElement
 export interface RenderOptions {
 	/** Output width in pixels. The height comes from the format. */
 	width: number
+	/** Id of the layer in edition: the options below apply to its slots only (editor only). */
+	activeLayer?: string | null
 	/** Draw a placeholder in empty slots (editor only). */
 	placeholders?: boolean
 	/** Show the hidden part of this slot's image (crop context). */
 	ghostSlot?: number | null
-	/** Draw the other slots faded, so that this slot stands out (editor only). */
+	/** Draw the other slots and the other layers faded, so that this slot stands out. */
 	focusSlot?: number | null
-	/** Draw all the slots faded, except `focusSlot` (editor layout mode). */
-	fadeAll?: boolean
 	/** Do not draw the text of this slot: the editor shows it in an editable field. */
 	hiddenText?: number | null
 }
@@ -83,29 +92,72 @@ function drawText(ctx: Context, text: SlotText, frame: Rect, unit: number) {
 	ctx.restore()
 }
 
-/** Draws the composition. The same code renders the editor preview and the export. */
+/** Draws the composition: the layers from the bottom up. The same code renders the editor
+ * preview and the export. */
 export function renderComposition(
 	ctx: Context,
 	project: Project,
 	images: ReadonlyMap<string, Drawable>,
 	options: RenderOptions
 ) {
-	const { layout } = project
-	const { width, height } = canvasSize(layout, options.width)
-	const unit = width / BASE_SIZE
-	const rects = areaRects(layout, width)
 	const assets = new Map(project.images.map((image) => [image.id, image]))
+	ctx.save()
+	// The previous render goes: a transparent background leaves the pixels transparent (WebP, PNG).
+	ctx.setTransform(1, 0, 0, 1, 0, 0)
+	ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+	ctx.restore()
+	const focus = options.focusSlot ?? null
+	for (const layer of project.layers) {
+		if (!layer.visible || layer.opacity <= 0) continue
+		const active = layer.id === options.activeLayer
+		// A slot in focus fades the other layers too.
+		const opacity = layer.opacity * (!active && focus !== null ? FADED : 1)
+		const draw = (target: Context) =>
+			renderLayer(
+				target,
+				layer,
+				project.format,
+				assets,
+				images,
+				active ? options : { width: options.width }
+			)
+		if (opacity >= 1) {
+			draw(ctx)
+			continue
+		}
+		// The layer opacity applies to the whole layer: draw it apart, then with its opacity.
+		const apart = new OffscreenCanvas(ctx.canvas.width, ctx.canvas.height)
+		const apartContext = apart.getContext('2d')
+		if (!apartContext) continue
+		apartContext.setTransform(ctx.getTransform())
+		draw(apartContext)
+		ctx.save()
+		ctx.setTransform(1, 0, 0, 1, 0, 0)
+		ctx.globalAlpha = opacity
+		ctx.drawImage(apart, 0, 0)
+		ctx.restore()
+	}
+}
+
+/** Draws a layer: its background, then its grid. */
+function renderLayer(
+	ctx: Context,
+	layer: Layer,
+	format: Format,
+	assets: ReadonlyMap<string, ImageAsset>,
+	images: ReadonlyMap<string, Drawable>,
+	options: RenderOptions
+) {
+	const { layout, slots } = layer
+	const { width, height } = canvasSize(format, options.width)
+	const unit = width / BASE_SIZE
+	const rects = areaRects(layout, format, width)
 	const radius = layout.radius * unit
-	const grid = gridTransform(layout, width)
+	const grid = gridTransform(layout, format, width)
 
 	ctx.save()
 	ctx.imageSmoothingEnabled = true
 	ctx.imageSmoothingQuality = 'high'
-	// The previous render goes: a transparent background leaves the pixels transparent (WebP, PNG).
-	ctx.save()
-	ctx.setTransform(1, 0, 0, 1, 0, 0)
-	ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
-	ctx.restore()
 	if (!isTransparent(layout.background)) {
 		ctx.fillStyle = layout.background
 		ctx.fillRect(0, 0, width, height)
@@ -118,11 +170,10 @@ export function renderComposition(
 	ctx.translate(-width / 2, -height / 2)
 
 	const focus = options.focusSlot ?? null
-	project.slots.forEach((slot, index) => {
+	slots.forEach((slot, index) => {
 		const rect = rects[index]
 		if (!rect) return
-		const faded = focus === null ? !!options.fadeAll : focus !== index
-		const alpha = faded ? FADED : 1
+		const alpha = focus !== null && focus !== index ? FADED : 1
 		const asset = slot.imageId ? assets.get(slot.imageId) : undefined
 		const image = slot.imageId ? images.get(slot.imageId) : undefined
 
@@ -170,7 +221,7 @@ export function renderComposition(
 	})
 
 	const ghost = options.ghostSlot ?? null
-	const ghostSlot = ghost === null ? undefined : project.slots[ghost]
+	const ghostSlot = ghost === null ? undefined : slots[ghost]
 	const ghostImage = ghostSlot?.imageId ? images.get(ghostSlot.imageId) : undefined
 	const ghostAsset = ghostSlot?.imageId ? assets.get(ghostSlot.imageId) : undefined
 	if (ghost !== null && ghostSlot && ghostImage && ghostAsset && rects[ghost]) {
@@ -203,7 +254,7 @@ export function renderToCanvas(
 	width: number,
 	background?: string
 ): HTMLCanvasElement {
-	const size = canvasSize(project.layout, width)
+	const size = canvasSize(project.format, width)
 	const canvas = document.createElement('canvas')
 	canvas.width = size.width
 	canvas.height = size.height

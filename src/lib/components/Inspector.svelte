@@ -21,9 +21,8 @@
 
 	let { editor }: { editor: Editor } = $props()
 
-	const doc = $derived(editor.doc)
 	const selected = $derived(editor.selected)
-	const slot = $derived(selected === null ? undefined : doc.slots[selected])
+	const slot = $derived(selected === null ? undefined : editor.layer.slots[selected])
 	const asset = $derived(editor.asset(slot?.imageId ?? null))
 	const frame = $derived(selected === null ? undefined : editor.frame(selected))
 

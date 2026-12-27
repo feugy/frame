@@ -16,10 +16,12 @@ import {
 import {
 	areasWithBig,
 	type Crop,
+	createLayer,
 	createProject,
 	defaultCrop,
 	defaultLayout,
 	type Layout,
+	MAX_LAYERS,
 	normalizeAngle,
 	sanitizeProject,
 	singleAreas
@@ -35,7 +37,7 @@ const layout = (change: Partial<Layout> = {}): Layout => ({
 
 describe('areaRects', () => {
 	it('returns one 2x2 area and five equal square areas for the classic layout', () => {
-		const rects = areaRects(layout(), 1080)
+		const rects = areaRects(layout(), 'square', 1080)
 		expect(rects).toHaveLength(6)
 		const cell = (1080 - 60 - 30) / 3
 		expect(rects[0]).toEqual({ x: 30, y: 30, w: 2 * cell + 15, h: 2 * cell + 15 })
@@ -46,9 +48,9 @@ describe('areaRects', () => {
 	})
 
 	it('uses the format for the height and the grid size for the cells', () => {
-		const portrait = layout({ format: 'portrait', columns: 4, rows: 2, areas: singleAreas(4, 2) })
-		expect(canvasSize(portrait, 1080)).toEqual({ width: 1080, height: 1350 })
-		const rects = areaRects(portrait, 1080)
+		const portrait = layout({ columns: 4, rows: 2, areas: singleAreas(4, 2) })
+		expect(canvasSize('portrait', 1080)).toEqual({ width: 1080, height: 1350 })
+		const rects = areaRects(portrait, 'portrait', 1080)
 		expect(rects).toHaveLength(8)
 		expect(rects[0].w).toBeCloseTo((1080 - 60 - 45) / 4)
 		expect(rects[0].h).toBeCloseTo((1350 - 60 - 15) / 2)
@@ -58,8 +60,8 @@ describe('areaRects', () => {
 	})
 
 	it('scales with the output width', () => {
-		const small = areaRects(layout(), 1080)
-		const big = areaRects(layout(), 2160)
+		const small = areaRects(layout(), 'square', 1080)
+		const big = areaRects(layout(), 'square', 2160)
 		big.forEach((rect, index) => {
 			expect(rect.x).toBeCloseTo(small[index].x * 2)
 			expect(rect.w).toBeCloseTo(small[index].w * 2)
@@ -68,7 +70,7 @@ describe('areaRects', () => {
 
 	it('keeps the areas inside the image, with the same total surface as the cells', () => {
 		const value = layout({ areas: areasWithBig(3, 3, { col: 1, row: 1, cols: 2, rows: 2 }) })
-		const rects = areaRects(value, 1080)
+		const rects = areaRects(value, 'square', 1080)
 		for (const rect of rects) {
 			expect(rect.x + rect.w).toBeLessThanOrEqual(1080 - 30 + 1e-9)
 			expect(rect.y + rect.h).toBeLessThanOrEqual(1080 - 30 + 1e-9)
@@ -79,7 +81,7 @@ describe('areaRects', () => {
 	})
 
 	it('removes the border from the image area', () => {
-		const rect = areaRects(layout(), 1080)[1]
+		const rect = areaRects(layout(), 'square', 1080)[1]
 		const inner = innerRect(rect, layout(), 1080)
 		expect(inner.w).toBeCloseTo(rect.w - 20)
 		expect(inner.x).toBeCloseTo(rect.x + 10)
@@ -88,22 +90,21 @@ describe('areaRects', () => {
 
 describe('coverZoom', () => {
 	it('is 1 without rotation', () => {
-		expect(coverZoom(layout())).toBeCloseTo(1)
+		expect(coverZoom(layout(), 'square')).toBeCloseTo(1)
 	})
 
 	it('grows the grid enough to fill the image at any angle', () => {
-		expect(coverZoom(layout({ rotation: 45 }))).toBeCloseTo(Math.SQRT2)
-		const portrait = layout({ format: 'portrait', rotation: 90 })
+		expect(coverZoom(layout({ rotation: 45 }), 'square')).toBeCloseTo(Math.SQRT2)
 		// A 1080 x 1350 grid turned by 90° must grow to 1350 / 1080 in both directions.
-		expect(coverZoom(portrait)).toBeCloseTo(1350 / 1080)
+		expect(coverZoom(layout({ rotation: 90 }), 'portrait')).toBeCloseTo(1350 / 1080)
 	})
 })
 
 describe('fitZoom', () => {
 	it('is 1 without rotation, and keeps the turned grid inside the image', () => {
-		expect(fitZoom(layout())).toBeCloseTo(1)
-		expect(fitZoom(layout({ rotation: 45 }))).toBeCloseTo(1 / Math.SQRT2)
-		expect(fitZoom(layout({ format: 'portrait', rotation: 90 }))).toBeCloseTo(1080 / 1350)
+		expect(fitZoom(layout(), 'square')).toBeCloseTo(1)
+		expect(fitZoom(layout({ rotation: 45 }), 'square')).toBeCloseTo(1 / Math.SQRT2)
+		expect(fitZoom(layout({ rotation: 90 }), 'portrait')).toBeCloseTo(1080 / 1350)
 	})
 })
 
@@ -174,20 +175,63 @@ describe('sanitizeProject', () => {
 
 	it('keeps valid data', () => {
 		const project = createProject(id, 'Test')
+		project.format = 'portrait'
 		project.images.push(image(2))
-		project.slots[2] = {
+		const [layer] = project.layers
+		layer.slots[2] = {
 			imageId: image(2).id,
 			crop: { zoom: 2, x: 0.1, y: -0.1, rotation: 90, flip: true, flipY: true }
 		}
-		project.layout = {
-			...project.layout,
-			rotation: 12,
-			zoom: 1.4,
-			x: 0.1,
-			y: -0.2,
-			format: 'portrait'
-		}
+		layer.layout = { ...layer.layout, rotation: 12, zoom: 1.4, x: 0.1, y: -0.2 }
+		const top = createLayer('Logo', { ...defaultLayout(), background: '#ffffff00' })
+		project.layers.push({ ...top, visible: false, locked: true, opacity: 0.5 })
 		expect(sanitizeProject(JSON.parse(JSON.stringify(project)), id)).toEqual(project)
+	})
+
+	it('converts a version 2 project: one layer, the format of the grid goes to the project', () => {
+		const old = {
+			version: 2,
+			name: 'Ancien',
+			layout: { ...defaultLayout(), format: 'portrait', gap: 7 },
+			images: [image(2)],
+			slots: [{ imageId: image(2).id, crop: defaultCrop() }]
+		}
+		const project = sanitizeProject(old, id)
+		expect(project.version).toBe(3)
+		expect(project.format).toBe('portrait')
+		expect(project.layers).toHaveLength(1)
+		const [layer] = project.layers
+		expect(layer).toMatchObject({ id, name: 'Calque 1', visible: true, locked: false, opacity: 1 })
+		expect(layer.layout.gap).toBe(7)
+		expect(layer.layout).not.toHaveProperty('format')
+		expect(layer.slots[0].imageId).toBe(image(2).id)
+		// The layer id stays the same at each read, until the next save.
+		expect(sanitizeProject(old, id).layers[0].id).toBe(id)
+	})
+
+	it('corrects the layers: limits, names, ids, number', () => {
+		const other = '22222222-2222-4222-8222-222222222222'
+		const project = sanitizeProject(
+			{
+				version: 3,
+				format: 'wide',
+				images: [],
+				layers: [
+					{ id: other, name: '  ', opacity: 7, visible: 'no', layout: defaultLayout() },
+					{ id: other, name: 'Deux', opacity: -1, locked: 1 },
+					...Array.from({ length: 30 }, () => ({}))
+				]
+			},
+			id
+		)
+		expect(project.format).toBe('square')
+		expect(project.layers).toHaveLength(MAX_LAYERS)
+		const [first, second] = project.layers
+		expect(first).toMatchObject({ id: other, name: 'Calque 1', opacity: 1, visible: true })
+		expect(second).toMatchObject({ name: 'Deux', opacity: 0, locked: false })
+		expect(second.id).not.toBe(other)
+		expect(new Set(project.layers.map((layer) => layer.id)).size).toBe(MAX_LAYERS)
+		expect(sanitizeProject({ version: 3, layers: [] }, id).layers).toHaveLength(1)
 	})
 
 	it('rejects foreign keys, unknown images, bad values and broken areas', () => {
@@ -217,22 +261,19 @@ describe('sanitizeProject', () => {
 			id
 		)
 		expect(project.name).toBe('Sans titre')
-		expect(project.layout.columns).toBe(6)
-		expect(project.layout.gap).toBe(80)
-		expect(project.layout.background).toBe('#ffffff')
-		expect(project.layout.zoom).toBe(4)
+		const [{ layout, slots }] = project.layers
+		expect(layout.columns).toBe(6)
+		expect(layout.gap).toBe(80)
+		expect(layout.background).toBe('#ffffff')
+		expect(layout.zoom).toBe(4)
 		// The overlapping and the out-of-grid areas become 1x1 areas.
-		expect(project.layout.areas).toHaveLength(1 + 8)
-		expect(project.layout.areas[0]).toEqual({ col: 0, row: 0, cols: 2, rows: 2 })
+		expect(layout.areas).toHaveLength(1 + 8)
+		expect(layout.areas[0]).toEqual({ col: 0, row: 0, cols: 2, rows: 2 })
 		expect(project.images).toHaveLength(1)
-		expect(project.slots).toHaveLength(9)
+		expect(slots).toHaveLength(9)
 		// The same image can be in two slots. The unknown image goes away.
-		expect(project.slots.slice(0, 3).map((slot) => slot.imageId)).toEqual([
-			image(2).id,
-			image(2).id,
-			null
-		])
-		expect(project.slots[0].crop).toEqual({ ...defaultCrop(), rotation: 45 })
+		expect(slots.slice(0, 3).map((slot) => slot.imageId)).toEqual([image(2).id, image(2).id, null])
+		expect(slots[0].crop).toEqual({ ...defaultCrop(), rotation: 45 })
 	})
 
 	it('converts a version 1 project and keeps each image in its area', () => {
@@ -249,19 +290,16 @@ describe('sanitizeProject', () => {
 			},
 			id
 		)
-		expect(project.version).toBe(2)
-		expect(project.layout).toMatchObject({
-			format: 'square',
-			columns: 3,
-			rows: 3,
-			gap: 7,
-			padding: 9
-		})
-		expect(project.layout.background).toBe('#000000')
-		const big = project.layout.areas.findIndex((area) => area.cols === 2)
-		expect(project.layout.areas[big]).toEqual({ col: 1, row: 1, cols: 2, rows: 2 })
-		expect(project.slots[big].imageId).toBe(images[0].id)
-		expect(project.slots.filter((_, index) => index !== big).map((slot) => slot.imageId)).toEqual(
+		expect(project.version).toBe(3)
+		expect(project.format).toBe('square')
+		expect(project.layers).toHaveLength(1)
+		const [{ layout, slots }] = project.layers
+		expect(layout).toMatchObject({ columns: 3, rows: 3, gap: 7, padding: 9 })
+		expect(layout.background).toBe('#000000')
+		const big = layout.areas.findIndex((area) => area.cols === 2)
+		expect(layout.areas[big]).toEqual({ col: 1, row: 1, cols: 2, rows: 2 })
+		expect(slots[big].imageId).toBe(images[0].id)
+		expect(slots.filter((_, index) => index !== big).map((slot) => slot.imageId)).toEqual(
 			images.slice(1).map((item) => item.id)
 		)
 	})

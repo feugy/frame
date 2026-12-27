@@ -27,7 +27,7 @@
 	/** The "Texte" and "Paragraphe" groups of an area. The text itself edits on the composition. */
 	let { editor, index }: { editor: Editor; index: number } = $props()
 
-	const text = $derived(editor.doc.slots[index]?.text ?? null)
+	const text = $derived(editor.layer.slots[index]?.text ?? null)
 	const editing = $derived(editor.editingText === index)
 
 	/** Icon (with the label in its tooltip), slider, value. */

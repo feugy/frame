@@ -9,7 +9,7 @@ import { textFont } from '../text'
 export async function loadFonts(project: Project) {
 	if (typeof document === 'undefined' || !document.fonts) return
 	const fonts = new Map<string, string>()
-	for (const slot of project.slots) {
+	for (const slot of project.layers.flatMap((layer) => layer.slots)) {
 		if (!slot.text) continue
 		const font = textFont({ ...slot.text, size: 16 }, 1)
 		fonts.set(font, (fonts.get(font) ?? '') + slot.text.content)

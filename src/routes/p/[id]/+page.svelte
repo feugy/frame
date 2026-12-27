@@ -31,7 +31,7 @@
 
 	function handleClick(source: DragSource) {
 		if (source.kind !== 'image') return
-		const empty = editor.doc.slots.findIndex((slot) => !slot.imageId)
+		const empty = editor.layer.slots.findIndex((slot) => !slot.imageId)
 		const index = editor.selected ?? (empty >= 0 ? empty : null)
 		if (index !== null) editor.place(index, source.id)
 	}
@@ -40,7 +40,7 @@
 
 	/** The composition fits in the window height, for both formats. */
 	const maxWidth = $derived(
-		`min(100%, calc((100dvh - 7rem) / ${FORMATS[editor.doc.layout.format].ratio}))`
+		`min(100%, calc((100dvh - 7rem) / ${FORMATS[editor.doc.format].ratio}))`
 	)
 
 	let fileInput = $state<HTMLInputElement>()
@@ -81,9 +81,9 @@
 		}
 		// The image shortcuts change the image of the selected slot.
 		const index = editor.selected
-		if (index === null || !editor.doc.slots[index].imageId) return
+		if (index === null || !editor.layer.slots[index].imageId) return
 		const step = event.shiftKey ? 0.05 : 0.01
-		const crop = editor.doc.slots[index].crop
+		const crop = editor.layer.slots[index].crop
 		const moves: Record<string, [number, number]> = {
 			ArrowLeft: [-step, 0],
 			ArrowRight: [step, 0],

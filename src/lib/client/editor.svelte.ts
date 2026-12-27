@@ -25,6 +25,7 @@ import {
 	defaultText,
 	emptySlot,
 	type Format,
+	type Layer,
 	type Layout,
 	LAYOUT_LIMITS,
 	MAX_GRID,
@@ -63,9 +64,11 @@ export interface MessageAction {
 export class Editor {
 	doc = $state() as Project
 	readonly storageMode: 'local' | 'blob'
+	/** Id of the layer in edition: the panel, the gestures and the slot selection apply to it. */
+	activeLayerId = $state('')
 	/**
-	 * Selected slot. With a selection, the panel and the gestures change this slot;
-	 * without selection, they change the grid.
+	 * Selected slot of the active layer. With a selection, the panel and the gestures change this
+	 * slot; without selection, they change the grid of the layer.
 	 */
 	selected = $state<number | null>(null)
 	templates = $state<Template[]>([])
@@ -74,8 +77,8 @@ export class Editor {
 	/** Image URLs for thumbnails, by image id. */
 	readonly sources = new SvelteMap<string, string>()
 	uploading = $state(0)
-	/** Slots that wait for an image in upload: they show a loader. */
-	readonly pendingSlots = new SvelteSet<number>()
+	/** Slots that wait for an image in upload ("layer id:slot index"): they show a loader. */
+	private readonly pendingSlots = new SvelteSet<string>()
 	saving = $state(false)
 	message = $state<{ kind: 'info' | 'error'; text: string; action?: MessageAction } | null>(null)
 	canUndo = $state(false)
@@ -91,6 +94,7 @@ export class Editor {
 
 	constructor(project: Project, templates: Template[], storageMode: 'local' | 'blob') {
 		this.doc = project
+		this.activeLayerId = project.layers.at(-1)?.id ?? ''
 		this.templates = templates
 		this.storageMode = storageMode
 		this.saved = serialize(project)
@@ -111,6 +115,18 @@ export class Editor {
 		clearTimeout(this.messageTimer)
 		const delay = kind === 'error' ? 8000 : action ? 6000 : 3000
 		this.messageTimer = setTimeout(() => (this.message = null), delay)
+	}
+
+	/** The active layer (the top layer when the active one is gone, for example after an undo). */
+	get layer(): Layer {
+		return (
+			this.doc.layers.find((layer) => layer.id === this.activeLayerId) ?? this.doc.layers.at(-1)!
+		)
+	}
+
+	/** True when an image in upload goes to this slot of the active layer. */
+	isPending(index: number) {
+		return this.pendingSlots.has(`${this.layer.id}:${index}`)
 	}
 
 	asset(id: string | null) {
@@ -149,7 +165,11 @@ export class Editor {
 		const updatedAt = this.doc.updatedAt
 		this.doc = { ...JSON.parse(json), updatedAt }
 		this.committed = json
-		if (this.selected !== null && !this.doc.slots[this.selected]) this.selected = null
+		if (!this.doc.layers.some((layer) => layer.id === this.activeLayerId)) {
+			this.activeLayerId = this.layer.id
+			this.selected = null
+		}
+		if (this.selected !== null && !this.layer.slots[this.selected]) this.selected = null
 		this.updateHistoryFlags()
 	}
 
@@ -166,13 +186,13 @@ export class Editor {
 
 	/** Image frame of a slot, in base units. Crops are relative to it. */
 	frame(index: number): Rect | undefined {
-		return slotFrames(this.doc.layout)[index]
+		return slotFrames(this.layer.layout, this.doc.format)[index]
 	}
 
 	/** Applies the crop limits again, for example after a change of the frame shapes. */
-	private reclamp() {
-		const frames = slotFrames(this.doc.layout)
-		this.doc.slots.forEach((slot, index) => {
+	private reclamp(layer: Layer = this.layer) {
+		const frames = slotFrames(layer.layout, this.doc.format)
+		layer.slots.forEach((slot, index) => {
 			const asset = this.asset(slot.imageId)
 			if (asset && frames[index]) slot.crop = clampCrop(asset, slot.crop, frames[index])
 		})
@@ -180,35 +200,38 @@ export class Editor {
 
 	swap(a: number, b: number) {
 		if (a === b) return
-		const slots = this.doc.slots
+		const slots = this.layer.slots
 		;[slots[a], slots[b]] = [slots[b], slots[a]]
 		this.reclamp()
 		this.selected = b
 		this.commit()
 	}
 
-	/** Places an image in a slot, with a new crop. The same image can be in several slots. */
-	place(index: number, imageId: string) {
-		const slot = this.doc.slots[index]
+	/**
+	 * Places an image in a slot of a layer (the active layer by default), with a new crop.
+	 * The same image can be in several slots.
+	 */
+	place(index: number, imageId: string, layer: Layer = this.layer) {
+		const slot = layer.slots[index]
 		if (!slot || slot.imageId === imageId) return
 		// The color and the text of the area stay.
-		this.doc.slots[index] = { ...slot, imageId, crop: defaultCrop() }
-		this.reclamp()
-		this.selected = index
+		layer.slots[index] = { ...slot, imageId, crop: defaultCrop() }
+		this.reclamp(layer)
+		if (layer.id === this.layer.id) this.selected = index
 		this.commit()
 	}
 
 	/** Removes the image of a slot. Its color and its text stay. */
 	clearSlot(index: number) {
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		if (!slot) return
-		this.doc.slots[index] = { ...slot, imageId: null, crop: defaultCrop() }
+		this.layer.slots[index] = { ...slot, imageId: null, crop: defaultCrop() }
 		this.commit()
 	}
 
 	/** Live update of the text of a slot. Without text, it starts from the default text. */
 	setText(index: number, change: Partial<SlotText>) {
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		if (!slot) return
 		slot.text = { ...(slot.text ?? defaultText()), ...change }
 	}
@@ -218,7 +241,7 @@ export class Editor {
 
 	/** Edits the text of a slot on the composition. Without text, it starts an empty one. */
 	startTextEdit(index: number) {
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		if (!slot) return
 		if (this.editingText !== null && this.editingText !== index) this.endTextEdit()
 		if (!slot.text) slot.text = defaultText()
@@ -231,14 +254,14 @@ export class Editor {
 		const index = this.editingText
 		if (index === null) return
 		this.editingText = null
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		if (slot?.text && !slot.text.content.trim()) slot.text = null
 		this.commit()
 	}
 
 	removeText(index: number) {
 		if (this.editingText === index) this.editingText = null
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		if (!slot?.text) return
 		slot.text = null
 		this.commit()
@@ -246,14 +269,17 @@ export class Editor {
 
 	/** Live update of the plain color of a slot (null: the border color shows). */
 	setFill(index: number, color: string | null) {
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		if (slot) slot.fill = color
 	}
 
+	/** Removes an image from the project: the slots of all the layers lose it. */
 	removeImage(imageId: string) {
-		for (const [index, slot] of this.doc.slots.entries()) {
-			if (slot.imageId === imageId)
-				this.doc.slots[index] = { ...slot, imageId: null, crop: defaultCrop() }
+		for (const layer of this.doc.layers) {
+			for (const [index, slot] of layer.slots.entries()) {
+				if (slot.imageId === imageId)
+					layer.slots[index] = { ...slot, imageId: null, crop: defaultCrop() }
+			}
 		}
 		this.doc.images = this.doc.images.filter((image) => image.id !== imageId)
 		this.commit()
@@ -263,13 +289,13 @@ export class Editor {
 
 	/** Live update of a number or a color. Call commit() when the user releases the control. */
 	setLayout<K extends StyleKey | 'background' | 'borderColor'>(key: K, value: Layout[K]) {
-		this.doc.layout[key] = value
+		this.layer.layout[key] = value
 		if (key === 'padding' || key === 'gap' || key === 'borderWidth') this.reclamp()
 	}
 
 	/** Live update of the global transform. Call commit() at the end of the gesture. */
 	setTransform(change: Partial<Pick<Layout, 'rotation' | 'zoom' | 'x' | 'y'>>) {
-		const layout = this.doc.layout
+		const layout = this.layer.layout
 		const { zoom, offset } = LAYOUT_LIMITS
 		if (change.rotation !== undefined && Number.isFinite(change.rotation))
 			layout.rotation = normalizeAngle(change.rotation)
@@ -281,32 +307,32 @@ export class Editor {
 
 	/** Smallest zoom where the grid covers the image, and the grid in the center. */
 	coverGrid() {
-		this.setTransform({ zoom: coverZoom(this.doc.layout), x: 0, y: 0 })
+		this.setTransform({ zoom: coverZoom(this.layer.layout, this.doc.format), x: 0, y: 0 })
 		this.commit()
 	}
 
 	/** Largest zoom where the whole grid is visible, and the grid in the center. */
 	fitGrid() {
-		this.setTransform({ zoom: fitZoom(this.doc.layout), x: 0, y: 0 })
+		this.setTransform({ zoom: fitZoom(this.layer.layout, this.doc.format), x: 0, y: 0 })
 		this.commit()
 	}
 
 	rotateGridBy(degrees: number) {
-		this.setTransform({ rotation: this.doc.layout.rotation + degrees })
+		this.setTransform({ rotation: this.layer.layout.rotation + degrees })
 		this.commit()
 	}
 
 	/** Mirrors the layout. Each image stays with its area, and the images do not change. */
 	mirrorGrid(axis: 'horizontal' | 'vertical') {
-		const layout = this.doc.layout
-		const result = mirrorLayout(layout.areas, this.doc.slots, layout.columns, layout.rows, axis)
+		const layout = this.layer.layout
+		const result = mirrorLayout(layout.areas, this.layer.slots, layout.columns, layout.rows, axis)
 		const follow = (index: number | null) => {
 			const found = index === null ? -1 : result.order.indexOf(index)
 			return found >= 0 ? found : null
 		}
 		this.selected = follow(this.selected)
 		layout.areas = result.areas
-		this.doc.slots = result.slots
+		this.layer.slots = result.slots
 		this.commit()
 	}
 
@@ -315,15 +341,20 @@ export class Editor {
 		this.commit()
 	}
 
+	/** Format of the project: the frames of all the layers change. */
 	setFormat(format: Format) {
-		this.doc.layout.format = format
-		this.reclamp()
+		this.doc.format = format
+		for (const layer of this.doc.layers) this.reclamp(layer)
 		this.commit()
 	}
 
 	/** Replaces the areas, and gives the images to the new areas by position. */
-	private setAreas(areas: Area[], columns = this.doc.layout.columns, rows = this.doc.layout.rows) {
-		const layout = this.doc.layout
+	private setAreas(
+		areas: Area[],
+		columns = this.layer.layout.columns,
+		rows = this.layer.layout.rows
+	) {
+		const layout = this.layer.layout
 		// The selection follows the first cell of the selected area.
 		const follow = (index: number | null) => {
 			const first = index === null ? undefined : layout.areas[index]
@@ -331,7 +362,7 @@ export class Editor {
 			return found >= 0 ? found : null
 		}
 		const selected = follow(this.selected)
-		this.doc.slots = remapSlots(layout.areas, this.doc.slots, areas)
+		this.layer.slots = remapSlots(layout.areas, this.layer.slots, areas)
 		layout.columns = columns
 		layout.rows = rows
 		layout.areas = areas
@@ -343,7 +374,7 @@ export class Editor {
 	setGridSize(columns: number, rows: number) {
 		const size = (value: number) => Math.min(MAX_GRID, Math.max(1, Math.round(value)))
 		this.setAreas(
-			resizeAreas(this.doc.layout.areas, size(columns), size(rows)),
+			resizeAreas(this.layer.layout.areas, size(columns), size(rows)),
 			size(columns),
 			size(rows)
 		)
@@ -351,7 +382,7 @@ export class Editor {
 
 	/** True when the area can grow (delta 1) or shrink (delta -1) by one cell on this side. */
 	canResizeSide(index: number, side: Side, delta: 1 | -1) {
-		const { areas, columns, rows } = this.doc.layout
+		const { areas, columns, rows } = this.layer.layout
 		return canResizeSide(areas, index, side, delta, columns, rows)
 	}
 
@@ -360,11 +391,11 @@ export class Editor {
 	 * The area stays selected.
 	 */
 	resizeSide(index: number, side: Side, delta: 1 | -1) {
-		const layout = this.doc.layout
+		const layout = this.layer.layout
 		const result = resizeSide(layout.areas, index, side, delta, layout.columns, layout.rows)
 		if (!result) return
-		const slots = this.doc.slots
-		this.doc.slots = result.origin.map((origin) => (origin >= 0 && slots[origin]) || emptySlot())
+		const slots = this.layer.slots
+		this.layer.slots = result.origin.map((origin) => (origin >= 0 && slots[origin]) || emptySlot())
 		layout.areas = result.areas
 		this.reclamp()
 		this.selected = result.index
@@ -375,15 +406,15 @@ export class Editor {
 
 	/** True when the layout of the project is the same as the template. */
 	matchesTemplate(template: Template) {
-		return sameLayout(template.layout, this.doc.layout)
+		return sameLayout(template.layout, this.layer.layout)
 	}
 
 	/** Copies the template layout into the project. Later template changes do not apply. */
 	applyTemplate(template: Template) {
 		const layout = structuredClone($state.snapshot(template.layout) as Layout)
 		const areas = layout.areas
-		this.doc.slots = remapSlots(this.doc.layout.areas, this.doc.slots, areas)
-		this.doc.layout = layout
+		this.layer.slots = remapSlots(this.layer.layout.areas, this.layer.slots, areas)
+		this.layer.layout = layout
 		this.reclamp()
 		this.selected = null
 		this.commit()
@@ -416,7 +447,7 @@ export class Editor {
 		while (names.has(`Mise en page ${index}`)) index += 1
 		try {
 			const name = `Mise en page ${index}`
-			const template = await this.sendTemplate('/api/templates', 'POST', name, this.doc.layout)
+			const template = await this.sendTemplate('/api/templates', 'POST', name, this.layer.layout)
 			this.putTemplate(template)
 			this.notify('info', `Mise en page enregistrée : « ${template.name} ».`)
 			return template
@@ -440,7 +471,7 @@ export class Editor {
 		const previous = $state.snapshot(template.layout) as Layout
 		const url = `/api/templates/${template.id}`
 		try {
-			const saved = await this.sendTemplate(url, 'PUT', template.name, this.doc.layout)
+			const saved = await this.sendTemplate(url, 'PUT', template.name, this.layer.layout)
 			this.putTemplate(saved)
 			this.notify('info', `Modèle « ${saved.name} » enregistré.`, {
 				label: 'Annuler',
@@ -498,7 +529,7 @@ export class Editor {
 
 	/** Live update with limits. Call commit() at the end of the gesture. */
 	setCrop(index: number, change: Partial<Crop>) {
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		const asset = this.asset(slot?.imageId ?? null)
 		const frame = this.frame(index)
 		if (!slot || !asset || !frame) return
@@ -506,13 +537,13 @@ export class Editor {
 	}
 
 	zoomBy(index: number, factor: number) {
-		const crop = this.doc.slots[index]?.crop
+		const crop = this.layer.slots[index]?.crop
 		if (crop) this.setCrop(index, { zoom: crop.zoom * factor })
 	}
 
 	/** Live update of the angle, in degrees. Call commit() at the end of the gesture. */
 	setRotation(index: number, degrees: number) {
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		const asset = this.asset(slot?.imageId ?? null)
 		const frame = this.frame(index)
 		if (!slot || !asset || !frame || !Number.isFinite(degrees)) return
@@ -521,14 +552,14 @@ export class Editor {
 
 	/** Turns the image by `degrees` (clockwise when positive). */
 	rotateBy(index: number, degrees: number) {
-		const crop = this.doc.slots[index]?.crop
+		const crop = this.layer.slots[index]?.crop
 		if (!crop) return
 		this.setRotation(index, crop.rotation + degrees)
 		this.commit()
 	}
 
 	flip(index: number, axis: 'horizontal' | 'vertical' = 'horizontal') {
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		const asset = this.asset(slot?.imageId ?? null)
 		const frame = this.frame(index)
 		if (!slot || !asset || !frame) return
@@ -548,7 +579,7 @@ export class Editor {
 	}
 
 	fit(index: number) {
-		const slot = this.doc.slots[index]
+		const slot = this.layer.slots[index]
 		const asset = this.asset(slot?.imageId ?? null)
 		const frame = this.frame(index)
 		if (!slot || !asset || !frame) return
@@ -567,19 +598,22 @@ export class Editor {
 		if (accepted.length > room) {
 			this.notify('error', `Limite de ${MAX_IMAGES} images par projet.`)
 		}
-		// Each file gets its slot now (the target, then the slots without image), so that the slot
-		// shows a loader during the upload, and two uploads do not take the same slot.
+		// Each file gets its slot now, in the active layer (the target, then the slots without image),
+		// so that the slot shows a loader during the upload, and two uploads do not take the same
+		// slot. The images go to this layer, even when the user activates another one.
+		const layer = this.layer
+		const key = (slot: number) => `${layer.id}:${slot}`
 		const reserved = new Set(this.pendingSlots)
 		const freeSlot = () => {
-			const index = this.doc.slots.findIndex((item, i) => !item.imageId && !reserved.has(i))
+			const index = layer.slots.findIndex((item, i) => !item.imageId && !reserved.has(key(i)))
 			return index >= 0 ? index : null
 		}
 		const queue = accepted.slice(0, Math.max(0, room)).map((file, index) => {
-			const slot = index === 0 && target !== null && this.doc.slots[target] ? target : freeSlot()
-			if (slot !== null) reserved.add(slot)
+			const slot = index === 0 && target !== null && layer.slots[target] ? target : freeSlot()
+			if (slot !== null) reserved.add(key(slot))
 			return { file, slot }
 		})
-		for (const { slot } of queue) if (slot !== null) this.pendingSlots.add(slot)
+		for (const { slot } of queue) if (slot !== null) this.pendingSlots.add(key(slot))
 		this.uploading += queue.length
 		const worker = async () => {
 			for (let item = queue.shift(); item; item = queue.shift()) {
@@ -587,13 +621,16 @@ export class Editor {
 					const { asset, blob } = await uploadImage(this.doc.id, item.file, this.storageMode)
 					this.doc.images.push(asset)
 					this.loadAsset(asset.id, URL.createObjectURL(blob))
-					if (item.slot !== null && this.doc.slots[item.slot]) this.place(item.slot, asset.id)
+					// The layer can be gone (undo): the image stays in the list only.
+					const target = this.doc.layers.find((item) => item.id === layer.id)
+					if (item.slot !== null && target?.slots[item.slot])
+						this.place(item.slot, asset.id, target)
 					else this.commit()
 				} catch (cause) {
 					this.notify('error', (cause as Error).message)
 				} finally {
 					this.uploading -= 1
-					if (item.slot !== null) this.pendingSlots.delete(item.slot)
+					if (item.slot !== null) this.pendingSlots.delete(key(item.slot))
 				}
 			}
 		}
@@ -639,11 +676,13 @@ export class Editor {
 		})
 	}
 
+	/** Empty areas of the visible layers (an area with a color or a text is not empty). */
 	missingImages() {
-		// An area with a color or a text is not empty.
-		return this.doc.slots.filter(
-			(slot) => !hasContent(slot) || (!!slot.imageId && !this.images.has(slot.imageId))
-		).length
+		return this.doc.layers
+			.filter((layer) => layer.visible)
+			.flatMap((layer) => layer.slots)
+			.filter((slot) => !hasContent(slot) || (!!slot.imageId && !this.images.has(slot.imageId)))
+			.length
 	}
 
 	async export(width: number, format: ExportFormat) {

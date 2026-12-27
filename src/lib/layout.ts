@@ -1,6 +1,7 @@
 import {
 	BASE_SIZE,
 	type Crop,
+	type Format,
 	FORMATS,
 	type Layout,
 	normalizeAngle,
@@ -16,16 +17,16 @@ export interface Rect {
 }
 
 /** Size of the output image for a given width. */
-export function canvasSize(layout: Pick<Layout, 'format'>, width = BASE_SIZE) {
-	return { width, height: Math.round(width * FORMATS[layout.format].ratio) }
+export function canvasSize(format: Format, width = BASE_SIZE) {
+	return { width, height: Math.round(width * FORMATS[format].ratio) }
 }
 
 /**
  * Outer rectangles of the areas, in the grid space (before the global rotation and zoom).
  * The grid has the size of the image.
  */
-export function areaRects(layout: Layout, width = BASE_SIZE): Rect[] {
-	const { height } = canvasSize(layout, width)
+export function areaRects(layout: Layout, format: Format, width = BASE_SIZE): Rect[] {
+	const { height } = canvasSize(format, width)
 	const unit = width / BASE_SIZE
 	const padding = layout.padding * unit
 	const gap = layout.gap * unit
@@ -53,13 +54,13 @@ export function innerRect(
 }
 
 /** The image frame of each slot, in base units. Crops are relative to these frames. */
-export function slotFrames(layout: Layout): Rect[] {
-	return areaRects(layout).map((rect) => innerRect(rect, layout))
+export function slotFrames(layout: Layout, format: Format): Rect[] {
+	return areaRects(layout, format).map((rect) => innerRect(rect, layout))
 }
 
 /** Smallest global zoom at which the rotated grid covers the whole image. */
-export function coverZoom(layout: Layout) {
-	const { width, height } = canvasSize(layout)
+export function coverZoom(layout: Layout, format: Format) {
+	const { width, height } = canvasSize(format)
 	const angle = (layout.rotation * Math.PI) / 180
 	const c = Math.abs(Math.cos(angle))
 	const s = Math.abs(Math.sin(angle))
@@ -67,8 +68,8 @@ export function coverZoom(layout: Layout) {
 }
 
 /** Largest global zoom at which the whole rotated grid stays inside the image. */
-export function fitZoom(layout: Layout) {
-	const { width, height } = canvasSize(layout)
+export function fitZoom(layout: Layout, format: Format) {
+	const { width, height } = canvasSize(format)
 	const angle = (layout.rotation * Math.PI) / 180
 	const c = Math.abs(Math.cos(angle))
 	const s = Math.abs(Math.sin(angle))
@@ -79,8 +80,8 @@ export function fitZoom(layout: Layout) {
  * Global transform of the grid: the grid turns and scales around its center, and its center
  * moves by (x, y) image sizes from the image center.
  */
-export function gridTransform(layout: Layout, width = BASE_SIZE) {
-	const size = canvasSize(layout, width)
+export function gridTransform(layout: Layout, format: Format, width = BASE_SIZE) {
+	const size = canvasSize(format, width)
 	return {
 		...size,
 		centerX: size.width / 2 + layout.x * size.width,

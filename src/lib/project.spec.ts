@@ -47,9 +47,9 @@ describe('project', () => {
 		project.images = [
 			{ id: imageId, key: imageKey(ID, imageId), name: 'a.jpg', width: 800, height: 600 }
 		]
-		project.slots[0] = { imageId, crop: { ...defaultCrop(), zoom: 2 } }
-		project.slots[1] = { imageId, crop: defaultCrop() }
-		const saved = sanitizeProject(structuredClone(project), ID)
+		project.layers[0].slots[0] = { imageId, crop: { ...defaultCrop(), zoom: 2 } }
+		project.layers[0].slots[1] = { imageId, crop: defaultCrop() }
+		const [saved] = sanitizeProject(structuredClone(project), ID).layers
 		expect(saved.slots[0]).toEqual({ imageId, crop: { ...defaultCrop(), zoom: 2 } })
 		expect(saved.slots[1]).toEqual({ imageId, crop: defaultCrop() })
 	})
@@ -58,7 +58,7 @@ describe('project', () => {
 		const old = { ...createProject(ID), templateId: 'classic' }
 		const project = sanitizeProject(old, ID)
 		expect(project).not.toHaveProperty('templateId')
-		expect(sameLayout(project.layout, old.layout)).toBe(true)
+		expect(sameLayout(project.layers[0].layout, old.layers[0].layout)).toBe(true)
 	})
 })
 
@@ -85,6 +85,13 @@ describe('image keys', () => {
 })
 
 describe('starter templates', () => {
+	it('drops the format of an old template: the format is the one of the project', () => {
+		const old = { name: 'Ancien', layout: { ...defaultLayout(), format: 'portrait', gap: 5 } }
+		const template = sanitizeTemplate(old, STARTER_TEMPLATES[0].id)
+		expect(template.layout).not.toHaveProperty('format')
+		expect(template.layout.gap).toBe(5)
+	})
+
 	it('have valid and different ids', () => {
 		const ids = STARTER_TEMPLATES.map((template) => template.id)
 		expect(ids.every((id) => isId(id))).toBe(true)
@@ -115,9 +122,11 @@ describe('starter templates', () => {
 
 describe('slot color and text', () => {
 	const withSlot = (slot: Record<string, unknown>) => {
-		const project = createProject(ID) as unknown as { slots: Record<string, unknown>[] }
-		project.slots[0] = { imageId: null, crop: defaultCrop(), ...slot }
-		return sanitizeProject(project, ID).slots[0]
+		const project = createProject(ID) as unknown as {
+			layers: { slots: Record<string, unknown>[] }[]
+		}
+		project.layers[0].slots[0] = { imageId: null, crop: defaultCrop(), ...slot }
+		return sanitizeProject(project, ID).layers[0].slots[0]
 	}
 
 	it('keeps a valid color and a valid text', () => {
@@ -178,8 +187,9 @@ describe('slot color and text', () => {
 		expect(slot.text?.color).toBe('#11223344')
 		expect(withSlot({ fill: '#ff880000' })).not.toHaveProperty('fill')
 		const project = createProject(ID)
-		project.layout = { ...project.layout, background: '#ffffff00', borderColor: '#00000080' }
-		const layout = sanitizeProject(JSON.parse(JSON.stringify(project)), ID).layout
+		const [layer] = project.layers
+		layer.layout = { ...layer.layout, background: '#ffffff00', borderColor: '#00000080' }
+		const { layout } = sanitizeProject(JSON.parse(JSON.stringify(project)), ID).layers[0]
 		expect([layout.background, layout.borderColor]).toEqual(['#ffffff00', '#00000080'])
 	})
 

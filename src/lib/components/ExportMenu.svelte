@@ -17,7 +17,7 @@
 	let exporting = $state(false)
 	let root = $state<HTMLElement>()
 
-	const size = $derived(canvasSize(editor.doc.layout, exportWidth))
+	const size = $derived(canvasSize(editor.doc.format, exportWidth))
 	const summary = $derived(`${EXPORT_FORMATS[exportFormat].label}, ${size.width} × ${size.height}`)
 
 	async function runExport() {
@@ -93,7 +93,7 @@
 					Taille
 					<select bind:value={exportWidth} class="rounded-md border-neutral-300 py-1.5 text-sm">
 						{#each EXPORT_WIDTHS as width (width)}
-							{@const option = canvasSize(editor.doc.layout, width)}
+							{@const option = canvasSize(editor.doc.format, width)}
 							<option value={width}>{option.width} × {option.height}</option>
 						{/each}
 					</select>

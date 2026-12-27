@@ -31,9 +31,12 @@
 	let fileTarget = $state<number | null>(null)
 
 	const doc = $derived(editor.doc)
-	const layout = $derived(doc.layout)
-	const size = $derived(canvasSize(layout))
-	const rects = $derived(areaRects(layout))
+	/** The active layer: the gestures, the selection and the text edition apply to it. */
+	const layer = $derived(editor.layer)
+	const layout = $derived(layer.layout)
+	const slots = $derived(layer.slots)
+	const size = $derived(canvasSize(doc.format))
+	const rects = $derived(areaRects(layout, doc.format))
 	/** Display pixels for one base unit. */
 	const scale = $derived(width / BASE_SIZE)
 
@@ -52,7 +55,10 @@
 	// Fonts: the canvas draws with the loaded fonts only. Render again when they are ready.
 	let fontsVersion = $state(0)
 	const fontKey = $derived(
-		doc.slots.map((slot) => (slot.text ? textFont(slot.text, 1) + slot.text.content : '')).join('|')
+		doc.layers
+			.flatMap((item) => item.slots)
+			.map((slot) => (slot.text ? textFont(slot.text, 1) + slot.text.content : ''))
+			.join('|')
 	)
 	$effect(() => {
 		if (!fontKey.replaceAll('|', '')) return
@@ -83,7 +89,7 @@
 		measureContext ??= document.createElement('canvas').getContext('2d')
 		const context = measureContext
 		if (!context) return []
-		return doc.slots.map((slot, index) => {
+		return slots.map((slot, index) => {
 			const rect = rects[index]
 			if (!slot.text || !rect || editor.editingText === index) return null
 			context.font = textFont(slot.text, 1)
@@ -116,7 +122,7 @@
 	function editable(node: HTMLElement) {
 		untrack(() => {
 			const index = editor.editingText
-			node.textContent = (index === null ? '' : doc.slots[index]?.text?.content) ?? ''
+			node.textContent = (index === null ? '' : slots[index]?.text?.content) ?? ''
 		})
 		node.focus()
 		const range = document.createRange()
@@ -140,7 +146,8 @@
 		const hiddenText = editor.editingText
 		if (!canvas || !width) return
 		const pixels = Math.round(width * (window.devicePixelRatio || 1))
-		const target = canvasSize(project.layout, pixels)
+		const target = canvasSize(project.format, pixels)
+		const activeLayer = editor.layer.id
 		const frame = requestAnimationFrame(() => {
 			if (!canvas) return
 			if (canvas.width !== target.width || canvas.height !== target.height) {
@@ -151,6 +158,7 @@
 			if (ctx)
 				renderComposition(ctx, project, images, {
 					width: target.width,
+					activeLayer,
 					placeholders: true,
 					ghostSlot: ghost,
 					focusSlot: focus,
@@ -199,7 +207,7 @@
 	}
 
 	/** The selected slot, when it has an image to move. */
-	const movable = (slot: number | null) => (slot !== null && doc.slots[slot]?.imageId ? slot : null)
+	const movable = (slot: number | null) => (slot !== null && slots[slot]?.imageId ? slot : null)
 
 	function onwrapperdown(event: PointerEvent) {
 		if (event.button !== 0 || drag.active) return
@@ -211,7 +219,7 @@
 		if (pointers.size === 2 && gesture) {
 			const [a, b] = [...pointers.values()]
 			const slot = movable(gesture.slot)
-			const crop = slot === null ? null : doc.slots[slot].crop
+			const crop = slot === null ? null : slots[slot].crop
 			gesture.moved = true
 			gesture.pinch = {
 				distance: Math.hypot(a.x - b.x, a.y - b.y),
@@ -270,7 +278,7 @@
 		if (slot === null) return
 		const frame = editor.frame(slot)
 		if (!frame || !scale) return
-		const crop = doc.slots[slot].crop
+		const crop = slots[slot].crop
 		const factor = pointers.size >= 2 ? 0.5 : 1
 		const move = toGrid(event.clientX - previous.x, event.clientY - previous.y)
 		editor.setCrop(slot, {
@@ -314,8 +322,8 @@
 
 	function onwrapperdblclick() {
 		const index = lastUnder
-		if (index < 0 || !doc.slots[index]) return
-		const slot = doc.slots[index]
+		if (index < 0 || !slots[index]) return
+		const slot = slots[index]
 		// The clicks of a double click do not clear the selection.
 		editor.selected = index
 		// A text, or an area without image: edit the text. Else: reset the crop.
@@ -457,7 +465,7 @@
 
 	<div class="pointer-events-none absolute inset-0" style:transform={gridTransform}>
 		{#each rects as rect, index (index)}
-			{@const slot = doc.slots[index]}
+			{@const slot = slots[index]}
 			{@const isSelected = editor.selected === index}
 			{@const target = drag.target === index || fileTarget === index}
 			<!-- The gestures are on the composer: a slot keeps the keyboard, the file drop and its text. -->
@@ -507,7 +515,7 @@
 						style:height={hit.height}
 					></div>
 				{/if}
-				{#if editor.pendingSlots.has(index)}
+				{#if editor.isPending(index)}
 					<!-- An image for this slot is in upload. -->
 					<div
 						class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-white/60 text-xs text-neutral-600"
@@ -594,9 +602,9 @@
 				{/if}
 			{/each}
 		{/if}
-		{#if editor.editingText !== null && rects[editor.editingText] && doc.slots[editor.editingText]?.text}
+		{#if editor.editingText !== null && rects[editor.editingText] && slots[editor.editingText]?.text}
 			{@const index = editor.editingText}
-			{@const text = doc.slots[index].text!}
+			{@const text = slots[index].text!}
 			{@const frame = innerRect(rects[index], layout)}
 			{@const padding = Math.min(text.padding, frame.w / 2, frame.h / 2) * scale}
 			<!-- The text in edition, on its area: same font, size, color and place as on the canvas. -->

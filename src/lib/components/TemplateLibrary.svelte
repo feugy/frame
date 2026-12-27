@@ -107,7 +107,7 @@
 						aria-pressed={active}
 						onclick={() => choose(template)}
 					>
-						<LayoutPreview layout={template.layout} />
+						<LayoutPreview layout={template.layout} format={editor.doc.format} />
 					</button>
 					<div class="flex h-5 items-center gap-1">
 						{#if renaming === template.id}

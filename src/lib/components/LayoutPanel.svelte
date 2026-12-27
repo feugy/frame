@@ -23,7 +23,7 @@
 
 	let { editor }: { editor: Editor } = $props()
 
-	const layout = $derived(editor.doc.layout)
+	const layout = $derived(editor.layer.layout)
 
 	/** Icon, slider, value. */
 	const ICON_ROW =
@@ -89,8 +89,8 @@
 					{#each formats as { key, icon: Icon } (key)}
 						<button
 							type="button"
-							class={['btn px-2 py-1 text-xs', layout.format === key && 'btn-on']}
-							aria-pressed={layout.format === key}
+							class={['btn px-2 py-1 text-xs', editor.doc.format === key && 'btn-on']}
+							aria-pressed={editor.doc.format === key}
 							onclick={() => editor.setFormat(key)}
 						>
 							<Icon class="size-3.5" />
