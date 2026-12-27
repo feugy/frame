@@ -25,9 +25,11 @@
 		buttonClass: string
 		/** Menu content. It gets a function that closes the menu. */
 		children: Snippet<[close: () => void]>
+		/** Icon of the button ("⋯" by default). */
+		icon?: Snippet
 	}
 
-	let { label, firstColumn, width, buttonClass, children }: Props = $props()
+	let { label, firstColumn, width, buttonClass, children, icon }: Props = $props()
 
 	/** Approximate menu height, to place it above the card near the window bottom. */
 	const MENU_HEIGHT = 160
@@ -79,7 +81,7 @@
 		aria-expanded={open}
 		onclick={(event) => toggle(event.currentTarget)}
 	>
-		<EllipsisVertical class="size-3.5" />
+		{#if icon}{@render icon()}{:else}<EllipsisVertical class="size-3.5" />{/if}
 	</button>
 	{#if open}
 		<div

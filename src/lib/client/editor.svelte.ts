@@ -21,7 +21,9 @@ import {
 import {
 	type Area,
 	type Crop,
+	createLayer,
 	defaultCrop,
+	defaultLayout,
 	defaultText,
 	emptySlot,
 	type Format,
@@ -30,9 +32,11 @@ import {
 	LAYOUT_LIMITS,
 	MAX_GRID,
 	MAX_IMAGES,
+	MAX_LAYERS,
 	normalizeAngle,
 	type Project,
 	sameLayout,
+	singleAreas,
 	type SlotText,
 	hasContent,
 	type StyleKey,
@@ -283,6 +287,132 @@ export class Editor {
 		}
 		this.doc.images = this.doc.images.filter((image) => image.id !== imageId)
 		this.commit()
+	}
+
+	// Layers ----------------------------------------------------------------
+
+	/** Makes a layer the active one: the panel and the gestures change it. */
+	setActiveLayer(id: string) {
+		if (id === this.layer.id || !this.doc.layers.some((layer) => layer.id === id)) return
+		this.endTextEdit()
+		this.activeLayerId = id
+		this.selected = null
+	}
+
+	private layerById(id: string) {
+		return this.doc.layers.find((layer) => layer.id === id)
+	}
+
+	/** The first free name: "Calque 1", "Calque 2"… */
+	private freeLayerName() {
+		const names = new Set(this.doc.layers.map((layer) => layer.name))
+		let index = 1
+		while (names.has(`Calque ${index}`)) index += 1
+		return `Calque ${index}`
+	}
+
+	/**
+	 * Adds a layer over the active one, and makes it active. "grid": a new grid on a transparent
+	 * background; "image": one area that takes the whole image, without margin nor border, for an
+	 * image over the other layers; a template: its grid.
+	 */
+	addLayer(kind: 'grid' | 'image' | Template) {
+		if (this.doc.layers.length >= MAX_LAYERS) {
+			return this.notify('error', `Limite de ${MAX_LAYERS} calques par projet.`)
+		}
+		const transparent = '#ffffff00'
+		const layout: Layout =
+			kind === 'grid'
+				? { ...defaultLayout(), background: transparent }
+				: kind === 'image'
+					? {
+							...defaultLayout(),
+							columns: 1,
+							rows: 1,
+							areas: singleAreas(1, 1),
+							padding: 0,
+							gap: 0,
+							borderWidth: 0,
+							background: transparent
+						}
+					: structuredClone($state.snapshot(kind.layout) as Layout)
+		const name = typeof kind === 'object' ? kind.name : this.freeLayerName()
+		this.insertLayer(createLayer(name, layout))
+	}
+
+	/** Inserts a layer over the active one, makes it active, and records one undo step. */
+	private insertLayer(layer: Layer) {
+		const index = this.doc.layers.findIndex((item) => item.id === this.layer.id)
+		this.endTextEdit()
+		this.doc.layers.splice(index + 1, 0, layer)
+		this.activeLayerId = layer.id
+		this.selected = null
+		this.commit()
+	}
+
+	/** Copies a layer over it, with its content (a new id), and makes the copy active. */
+	duplicateLayer(id: string) {
+		const layer = this.layerById(id)
+		if (!layer) return
+		if (this.doc.layers.length >= MAX_LAYERS) {
+			return this.notify('error', `Limite de ${MAX_LAYERS} calques par projet.`)
+		}
+		const copy = structuredClone($state.snapshot(layer) as Layer)
+		this.activeLayerId = id
+		this.insertLayer({ ...copy, id: crypto.randomUUID(), name: `${layer.name} (copie)` })
+	}
+
+	/** Deletes a layer (not the last one). Undo brings it back. */
+	deleteLayer(id: string) {
+		if (this.doc.layers.length <= 1) return
+		const index = this.doc.layers.findIndex((layer) => layer.id === id)
+		if (index < 0) return
+		if (id === this.layer.id) this.endTextEdit()
+		this.doc.layers.splice(index, 1)
+		if (id === this.activeLayerId) {
+			// The layer under it becomes active (or the new bottom layer).
+			this.activeLayerId = this.doc.layers[Math.max(0, index - 1)].id
+			this.selected = null
+		}
+		this.commit()
+	}
+
+	/** Moves a layer to a place in the stack (0: bottom). */
+	moveLayer(id: string, to: number) {
+		const from = this.doc.layers.findIndex((layer) => layer.id === id)
+		const target = Math.min(this.doc.layers.length - 1, Math.max(0, to))
+		if (from < 0 || from === target) return
+		const [layer] = this.doc.layers.splice(from, 1)
+		this.doc.layers.splice(target, 0, layer)
+		this.commit()
+	}
+
+	renameLayer(id: string, name: string) {
+		const layer = this.layerById(id)
+		const clean = name.trim().slice(0, 60)
+		if (!layer || !clean || clean === layer.name) return
+		layer.name = clean
+		this.commit()
+	}
+
+	setLayerVisible(id: string, visible: boolean) {
+		const layer = this.layerById(id)
+		if (!layer || layer.visible === visible) return
+		layer.visible = visible
+		this.commit()
+	}
+
+	setLayerLocked(id: string, locked: boolean) {
+		const layer = this.layerById(id)
+		if (!layer || layer.locked === locked) return
+		layer.locked = locked
+		this.commit()
+	}
+
+	/** Live update of the opacity of a layer (0 to 1). Call commit() at the end of the change. */
+	setLayerOpacity(id: string, opacity: number) {
+		const layer = this.layerById(id)
+		if (layer && Number.isFinite(opacity)) layer.opacity = Math.min(1, Math.max(0, opacity))
 	}
 
 	// Layout ----------------------------------------------------------------

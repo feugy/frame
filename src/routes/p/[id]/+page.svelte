@@ -5,6 +5,7 @@
 	import Composer from '#lib/components/Composer.svelte'
 	import ExportMenu from '#lib/components/ExportMenu.svelte'
 	import Inspector from '#lib/components/Inspector.svelte'
+	import LayersPanel from '#lib/components/LayersPanel.svelte'
 	import Library from '#lib/components/Library.svelte'
 	import logo from '#lib/assets/favicon.svg'
 	import TemplateLibrary from '#lib/components/TemplateLibrary.svelte'
@@ -239,12 +240,13 @@
 	>
 		<!-- Left: the images, then the templates. -->
 		<aside
-			class="order-2 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:order-1 lg:grid lg:h-[calc(100dvh-5rem-1px)] lg:w-72 lg:grid-rows-[minmax(0,auto)_minmax(0,auto)] lg:content-start"
+			class="order-2 flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-16 lg:order-1 lg:grid lg:h-[calc(100dvh-5rem-1px)] lg:w-72 lg:grid-rows-[minmax(0,auto)_minmax(0,auto)_minmax(0,auto)] lg:content-start"
 		>
-			<!-- Two rows from 0 to the height of their content: the grid gives them the height in equal
+			<!-- Three rows from 0 to the height of their content: the grid gives them the height in equal
 			     parts, and stops each one at its content. A small panel leaves its space to the other
-			     one; two full panels share the height. No stretch (content-start). -->
+			     ones; full panels share the height. No stretch (content-start). -->
 			<Library {editor} {drag} onadd={() => pick(null)} />
+			<LayersPanel {editor} />
 			<TemplateLibrary {editor} />
 		</aside>
 		<div class="order-1 flex min-w-0 flex-1 flex-col items-center lg:order-2">
