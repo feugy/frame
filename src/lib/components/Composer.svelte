@@ -525,8 +525,8 @@
 		class="absolute inset-0 h-full w-full bg-[repeating-conic-gradient(#e5e5e5_0_25%,#ffffff_0_50%)] bg-size-[16px_16px]"
 	></canvas>
 
-	<!-- The grid of the active layer, when no slot is selected: a line of the layer color around its
-	     visible part, 2 px out of it (on the image edge: in the image). A selected slot has a line of
+	<!-- The grid of the active layer, when no slot is selected: a dashed line of the layer color
+	     around its visible part, 2 px out of it (on the image edge: in the image). A selected slot has a line of
 	     the layer color, and the grid has none. -->
 	{#if outlinePoints && editor.selected === null}
 		<svg
@@ -539,6 +539,7 @@
 				points={outlinePoints}
 				fill="none"
 				stroke-width="2"
+				stroke-dasharray="6 4"
 				vector-effect="non-scaling-stroke"
 				style:stroke="var(--layer)"
 			/>
